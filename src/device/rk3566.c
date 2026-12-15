@@ -325,7 +325,8 @@ static void input_scan(void)
 		ioctl(fd, EVIOCGBIT(EV_ABS, sizeof abs_), abs_);
 		if (fd_pad < 0 && BIT_IS_SET(keys, BTN_SOUTH))        fd_pad = fd;
 		else if (fd_home < 0  && BIT_IS_SET(keys, BTN_BACK))            fd_home = fd;
-		else if (fd_stick < 0 && BIT_IS_SET(abs_, ABS_X)) {
+		else if (fd_stick < 0 && BIT_IS_SET(abs_, ABS_X) &&
+		         !BIT_IS_SET(keys, BTN_TOUCH)) {
 			fd_stick = fd;
 			stick_ranges();
 		}
