@@ -8,9 +8,12 @@ SRC := $(wildcard src/*.c) src/device/$(DEVICE).c
 # The updater's SHA-256, for System Update to check a download the same way
 SRC += tools/tortos-update/sha256.c
 CC ?= aarch64-linux-gnu-gcc
+# The Brick's A133 is a Cortex-A53, and the Pixel 2's Cortex-A35 runs code
+# tuned for one; the RK3566 is four Cortex-A55s
+CPU := $(if $(filter rk3566,$(DEVICE)),cortex-a55,cortex-a53)
 
 VERSION ?= 0.0
-CFLAGS := -DTORTOS_VERSION='"$(VERSION)"' -O2 -mcpu=cortex-a53 -Wall -Wextra -Wno-unused-parameter -std=gnu11 \
+CFLAGS := -DTORTOS_VERSION='"$(VERSION)"' -O2 -mcpu=$(CPU) -Wall -Wextra -Wno-unused-parameter -std=gnu11 \
           -I$(SYSROOT)/usr/include/SDL2 -D_GNU_SOURCE
 # No undefined symbols allowed, in this code or in the libraries it links:
 # SYSROOT has SDL and everything SDL needs, so the link checks that TortOS uses
@@ -69,7 +72,7 @@ $(BUILD)/tortos.elf: $(SRC) $(CREDS) $(NOTES) $(wildcard src/*.h)
 MUSE_SRC := $(wildcard src/muse/*.c) src/epub.c
 $(BUILD)/muse: $(MUSE_SRC) $(wildcard src/muse/*.h) src/epub.h
 	mkdir -p $(BUILD)
-	$(CC) -O2 -mcpu=cortex-a53 -Wall -Wextra -Wno-unused-parameter -std=gnu11 \
+	$(CC) -O2 -mcpu=$(CPU) -Wall -Wextra -Wno-unused-parameter -std=gnu11 \
 	      -D_GNU_SOURCE -I$(SYSROOT)/usr/include $(LDFLAGS) -o $@ $(MUSE_SRC) \
 	      -lavformat -lavcodec -lavfilter -lswresample -lavutil -lasound -lpthread -lz
 
@@ -82,10 +85,12 @@ $(BUILD)/muse: $(MUSE_SRC) $(wildcard src/muse/*.h) src/epub.h
 XZ_DIR ?= vendor/xz-embedded
 UPDATE_SRC := $(wildcard tools/tortos-update/*.c)
 XZ_SRC := $(addprefix $(XZ_DIR)/,xz_crc32.c xz_crc64.c xz_dec_stream.c xz_dec_lzma2.c)
-UPDATE_DEVICE := $(if $(filter brick,$(DEVICE)),UPDATE_BRICK,UPDATE_PIXEL2)
+# None for rk3566 (src/device/rk3566.c, plat_update_handoff): undefined there,
+# which the source refuses to build
+UPDATE_DEVICE := $(if $(filter brick,$(DEVICE)),UPDATE_BRICK,$(if $(filter pixel2,$(DEVICE)),UPDATE_PIXEL2,UPDATE_NONE))
 $(BUILD)/tortos-update: $(UPDATE_SRC) $(wildcard tools/tortos-update/*.h) $(XZ_SRC)
 	mkdir -p $(BUILD)
-	$(CC) -O2 -mcpu=cortex-a53 -Wall -Wextra -std=gnu11 -D_GNU_SOURCE -static \
+	$(CC) -O2 -mcpu=$(CPU) -Wall -Wextra -std=gnu11 -D_GNU_SOURCE -static \
 	      -D$(UPDATE_DEVICE) -DXZ_USE_CRC64 -I$(XZ_DIR) -o $@ $(UPDATE_SRC) $(XZ_SRC)
 
 # Registers a do-nothing media player with BlueZ so a headset's absolute
@@ -93,6 +98,6 @@ $(BUILD)/tortos-update: $(UPDATE_SRC) $(wildcard tools/tortos-update/*.h) $(XZ_S
 # Linked against SYSROOT's libdbus, whose arch header lives under lib.
 $(BUILD)/btplayer: tools/btplayer.c
 	mkdir -p $(BUILD)
-	$(CC) -O2 -mcpu=cortex-a53 -Wall -Wextra -std=gnu11 \
+	$(CC) -O2 -mcpu=$(CPU) -Wall -Wextra -std=gnu11 \
 	      -I$(SYSROOT)/usr/include/dbus-1.0 -I$(SYSROOT)/usr/lib/dbus-1.0/include \
 	      $(LDFLAGS) -o $@ $< -ldbus-1

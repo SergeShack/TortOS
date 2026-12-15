@@ -282,7 +282,7 @@ void plat_cable_reconnect(void);
 void plat_cable_slow_charge(bool on);
 
 /* This device's name as TortOS's releases spell it in their file names:
- * "brick", "pixel2". */
+ * "brick", "pixel2", "rk3566". */
 const char *plat_device_name(void);
 
 /* Hand the device to the updater once .update/request is written: init runs

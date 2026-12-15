@@ -1,7 +1,8 @@
 #!/bin/sh
 # Assemble TortOS's card payload: under out/sd/ for the TrimUI Brick, or
-# out/sd-pixel2/ with DEVICE=pixel2 for the GKD Pixel 2. plastron, the system
-# on both, builds it into its card image and copies it onto the card on first
+# out/sd-pixel2/ with DEVICE=pixel2 for the GKD Pixel 2, or out/sd-rk3566/ with
+# DEVICE=rk3566 for the Anbernic RG353VS and RG ARC-D. plastron, the system on
+# all, builds it into its card image and copies it onto the card on first
 # boot, so its build sets where the binaries are and where the payload goes:
 #
 #   DEVICE=brick TORTOS_ELF=... MUSE_ELF=... DIATOM_ELF=... VENDOR_DIR=... \
@@ -20,7 +21,8 @@ DEVICE=${DEVICE:-brick}
 case $DEVICE in
 brick)  OUT=${OUT:-$ROOT/out/sd};        LAUNCH=$ROOT/sd/brick/launch.sh ;;
 pixel2) OUT=${OUT:-$ROOT/out/sd-pixel2}; LAUNCH=$ROOT/sd/pixel2/launch.sh ;;
-*) echo "payload: unknown DEVICE $DEVICE (brick or pixel2)" >&2; exit 1 ;;
+rk3566) OUT=${OUT:-$ROOT/out/sd-rk3566}; LAUNCH=$ROOT/sd/rk3566/launch.sh ;;
+*) echo "payload: unknown DEVICE $DEVICE (brick, pixel2 or rk3566)" >&2; exit 1 ;;
 esac
 P=$OUT/TortOS
 TORTOS_ELF=${TORTOS_ELF:-$ROOT/build/tortos.elf}
