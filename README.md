@@ -43,6 +43,8 @@ https://github.com/user-attachments/assets/09b52bf2-bdb6-4a93-8613-27059d825ebf
 
 </div>
 
+> **This fork also runs on the Anbernic RG353VS and RG ARC-D** (Rockchip RK3566), from one card image, and adds Saturn there, with Yabanjin. See [Anbernic RG353VS and RG ARC-D](#anbernic-rg353vs-and-rg-arc-d). The rest of this page is TortOS's own, written for the Brick and the Pixel 2.
+
 ## Why TortOS
 
 **Games start the moment you press A.** The emulator is already running before you choose anything, so nothing loads between you and the game, even when you switch consoles.
@@ -88,6 +90,18 @@ https://github.com/user-attachments/assets/09b52bf2-bdb6-4a93-8613-27059d825ebf
 | Saturn, on the RG353VS and RG ARC-D | `Roms/Saturn` | `.m3u` `.chd` `.cue` `.ccd` `.mds` `.iso` `.zip` | Yabanjin |
 
 **BIOS files** go loose in `Bios/`. TurboGrafx-CD games need `syscard3.pce`, and Saturn games any one of `mpr-17933.bin`, `sega_101.bin` and `saturn_bios.bin`. Game Boy Advance runs without its BIOS; add `gba_bios.bin` if you want the original boot animation.
+
+## Anbernic RG353VS and RG ARC-D
+
+Write `TortOS-v<version>-rk3566.img.xz` to a card with any program that writes disk images, such as Rufus or balenaEtcher. It erases the whole card. The first start makes a partition called `TORTOS` over the rest of it, where the games go.
+
+- **RG ARC-D:** the card goes in TF1, and the power button starts it. Android stays as it is, and starts when the card is out.
+- **RG353VS:** the card goes in TF1. For Down To The Wire, the cable goes in the port marked DC.
+- **Buttons:** the function button is MENU. On the RG ARC-D, C and Z are R1 and L1.
+- **Saturn** needs a BIOS, as above. A game on several discs gets a Disc row in the in-game menu.
+- **Not there yet:** System Update, Bluetooth, HDMI and the RG ARC-D's touchscreen. A new version is written to the card as the first was, so copy the saves off it before.
+
+The TortOS Installer doesn't know these devices.
 
 ## Install
 
