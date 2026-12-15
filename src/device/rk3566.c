@@ -917,6 +917,8 @@ bool plat_battery_lights(void) { return false; }
 
 /* ---- battery ---- */
 
+#define CABLE_HOLDS_PCT 20
+
 /* A level written to /tmp/tortos_fake_batt stands in for the gauge, off the
  * charger, for testing the low and empty battery: written from a shell, so it
  * can change while a game runs, and gone at power-off. */
@@ -942,6 +944,13 @@ bool plat_battery(int *pct, bool *charging)
 				*charging = true;
 			fclose(s);
 		}
+		/* A full battery on the cable says "Discharging": the charger has
+		 * stopped and a little current still goes out, 54 mA on an RG ARC-D.
+		 * So the cable counts too, and Auto Off waits. Not with the battery at a
+		 * fifth or less, when a cable that can't keep up must not hide that. */
+		if (!*charging && v > CABLE_HOLDS_PCT &&
+		    read_int("/sys/class/power_supply/rk817-charger/online") == 1)
+			*charging = true;
 	}
 	return true;
 }
