@@ -310,7 +310,10 @@ int wifi_scan_poll(void)
 		return 0;
 
 	for (q = g_scan; *q; q++) if (*q == '\n') c++;
-	if (c > 0 && c == g_scan_last) {
+	/* The first line is the header, there from the start. Alone, it is a radio
+	 * still listening, not one that heard nothing: the RK3566 handhelds'
+	 * answers with everything at once, after four to five seconds. */
+	if (c > 1 && c == g_scan_last) {
 		if (++g_scan_stable >= 2) { g_scanning = false; return 1; }
 	} else {
 		g_scan_stable = 0;
@@ -321,7 +324,7 @@ int wifi_scan_poll(void)
 
 int wifi_scan_take(wifi_net *out, int max)
 {
-	if (g_scan_last <= 0) return 0;           /* radio up, nothing heard */
+	if (g_scan_last <= 1) return 0;           /* radio up, nothing heard */
 	return parse_results(g_scan, out, max);
 }
 
