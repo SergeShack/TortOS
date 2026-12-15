@@ -56,6 +56,10 @@ static const db_default library_defaults[] = {
 	{ "turbo.NGPC", "x:a~3,y:b~3" },
 	{ "turbo.GBA",  "x:a~3,y:b~3" },
 	{ "turbo.GG",   "x:a~3,y:b~3" },
+	/* Not turbo, as a Saturn pad has no button to spare: A, B, X and Y as they
+	 * are written on the device. The core has them where a Saturn pad does, so
+	 * A came out as B. C is R1, Z is L1, and L and R are L2 and R2. */
+	{ "turbo.SAT",  "a:b,b:a,x:y,y:x" },
 
 	/* Core options, from config/coreopts.cfg. The segment after "coreopt." is
 	 * the system tag and an EMPTY one means global, which is why the first key

@@ -107,5 +107,10 @@ int gm_rows(const gm_ui *u, menu_row *out, gm_bufs *b)
 		out[GM_CHEEVOS].live = false;
 	}
 	out[GM_CHEEVOS].value = b->cheevos;
-	return GM_ROWS;
+
+	/* The next disc is put in when the game asks for it */
+	if (u->discs < 2) return GM_ROWS;
+	snprintf(b->disc, sizeof b->disc, "%d / %d", u->disc, u->discs);
+	out[GM_DISC] = (menu_row){ "Disc", b->disc, true };
+	return GM_MAX;
 }

@@ -441,6 +441,27 @@ bool plat_resident_line(const char *fmt, ...)
 
 const char *plat_resident_last_preview(void) { return d_preview; }
 
+static int d_disc, d_discs;
+
+static void d_note_disc(const char *l)
+{
+	if (sscanf(l, "DISC\tindex=%d\tcount=%d", &d_disc, &d_discs) != 2)
+		d_disc = d_discs = 0;
+}
+
+int plat_resident_disc(int *count)
+{
+	*count = d_discs;
+	return d_disc;
+}
+
+void plat_resident_set_disc(int disc)
+{
+	/* Taken as done, so the row moves with the press. Diatom's answer is read
+	 * with everything else it says, and its next PAUSED says it again. */
+	if (plat_resident_line("SETDISC\tindex=%d", disc)) d_disc = disc;
+}
+
 /* Block until the game is over, watching the power button throughout -- the
  * same job plat_run does for the one-shot binary, except the signal ends the
  * GAME rather than the process, so residency survives to serve the next one. */
@@ -614,6 +635,7 @@ static int diatom_wait(void)
 			else if (strncmp(l, "PAUSED", 6) == 0)  { d_apply_levels(); return RES_PAUSED; }
 			else if (strncmp(l, "PREVIEW\tpath=", 13) == 0)
 				snprintf(d_preview, sizeof d_preview, "%s", l + 13);
+			else if (strncmp(l, "DISC\t", 5) == 0) d_note_disc(l);
 			else if (strncmp(l, "LEVEL\t", 6) == 0) d_note_level(l);
 			else if (strncmp(l, "AUDIO\t", 6) == 0) d_note_audio(l);
 			else if (strncmp(l, "DISPLAY\t", 8) == 0) d_note_display(l);

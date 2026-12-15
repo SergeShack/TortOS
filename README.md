@@ -85,8 +85,9 @@ https://github.com/user-attachments/assets/09b52bf2-bdb6-4a93-8613-27059d825ebf
 | Game Boy Color | `Roms/Game Boy Color` | `.gbc` `.cgb` `.zip` | mGBA |
 | Neo Geo Pocket Color | `Roms/Neo Geo Pocket Color` | `.ngp` `.ngc` `.ngpc` `.npc` `.zip` | Beetle NeoPop |
 | Game Boy Advance | `Roms/Game Boy Advance` | `.gba` `.agb` `.zip` | mGBA |
+| Saturn, on the RG353VS and RG ARC-D | `Roms/Saturn` | `.m3u` `.chd` `.cue` `.ccd` `.mds` `.iso` `.zip` | Yabanjin |
 
-**BIOS files** go loose in `Bios/`. Only TurboGrafx-CD games need one, `syscard3.pce`. Game Boy Advance runs without its BIOS; add `gba_bios.bin` if you want the original boot animation.
+**BIOS files** go loose in `Bios/`. TurboGrafx-CD games need `syscard3.pce`, and Saturn games any one of `mpr-17933.bin`, `sega_101.bin` and `saturn_bios.bin`. Game Boy Advance runs without its BIOS; add `gba_bios.bin` if you want the original boot animation.
 
 ## Install
 

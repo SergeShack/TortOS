@@ -102,7 +102,11 @@ int gi_rows(menu_row *out, const game_info *gi, bool net);
 
 typedef enum {
 	GM_CONTINUE, GM_SAVE, GM_LOAD, GM_DISPLAY, GM_CHEEVOS, GM_RESET, GM_QUIT,
-	GM_ROWS
+	GM_ROWS,
+	/* Only for a game on several discs, so it isn't counted above: the rows
+	 * keep their places whether it is there or not, and it comes last. */
+	GM_DISC = GM_ROWS,
+	GM_MAX
 } gm_row;
 
 /* What the in-game menu needs to know, gathered by the caller. */
@@ -110,11 +114,13 @@ typedef struct {
 	const char *dmode;    /* the display mode's label */
 	int         earned;
 	int         total;    /* 0: this game has no achievement set */
+	int         disc;     /* the one in, from 1 */
+	int         discs;    /* 0 or 1: no Disc row */
 } gm_ui;
 
 /* Where the Cheevos row's text lives; the caller owns it, because a row holds
  * a pointer rather than a copy. */
-typedef struct { char cheevos[24]; } gm_bufs;
+typedef struct { char cheevos[24], disc[24]; } gm_bufs;
 
 int gm_rows(const gm_ui *u, menu_row *out, gm_bufs *b);
 

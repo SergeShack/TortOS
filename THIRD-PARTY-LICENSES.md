@@ -41,8 +41,9 @@ one it was rebuilt from identically.
 | `mgba_libretro.so` | Game Boy, Color and Advance | MPL-2.0 | https://github.com/libretro/mgba at e31759b, with mGBA's own fix 543a197 from https://github.com/mgba-emu/mgba, built by `mk/build-mgba-bridge.sh` |
 | `snes9x2010_libretro.so` | SNES | **Non-commercial** | https://github.com/libretro/snes9x2010 at 7db129b |
 | `genesis_plus_gx_libretro.so` | Genesis, Master System, Game Gear | **Non-commercial** | https://github.com/libretro/Genesis-Plus-GX at b7e79b3 |
+| `yabanjin_libretro.so` | Saturn, on the RG353VS and RG ARC-D only | GPL-2.0-or-later, with parts under licenses of their own (its `THIRD-PARTY-NOTICES.txt`) | https://github.com/PitiBatou/yabanjin at 07c4982, built by plastron (`package/yabanjin`), not from scutes |
 
-**The last two carry a non-commercial restriction.** They are not open source
+**Snes9x 2010 and Genesis Plus GX carry a non-commercial restriction.** They are not open source
 under either the OSI or FSF definition and they forbid commercial
 redistribution outright: a card carrying them can't be sold, or shipped with a
 device that is. Hobby redistribution is what every firmware shipping them

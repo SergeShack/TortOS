@@ -933,10 +933,10 @@ static void ingame_rows(void)
 {
 	gm_ui u;
 	gm_bufs b;
-	menu_row rows[GM_ROWS];
-	int got[GM_ROWS], n, k;
+	menu_row rows[GM_MAX];
+	int got[GM_MAX], n, k;
 
-	u.dmode = "Native"; u.earned = 12; u.total = 40;
+	u.dmode = "Native"; u.earned = 12; u.total = 40; u.disc = 0; u.discs = 0;
 	n = gm_rows(&u, rows, &b);
 
 	printf("in-game menu, a game with a set:\n");
@@ -958,6 +958,15 @@ static void ingame_rows(void)
 	ck(!holds(got, k, GM_CHEEVOS), "and never rests on it");
 	ck(holds(got, k, GM_QUIT) && holds(got, k, GM_CONTINUE),
 	   "the rows either side of it still work");
+
+	u.disc = 1; u.discs = 1;
+	printf("in-game menu, a game on discs:\n");
+	ck(gm_rows(&u, rows, &b) == GM_ROWS, "one disc has no Disc row");
+	u.disc = 2; u.discs = 3;
+	n = gm_rows(&u, rows, &b);
+	ck(n == GM_MAX && !strcmp(rows[GM_DISC].label, "Disc"), "several have one");
+	ck(!strcmp(val(&rows[GM_DISC]), "2 / 3"), "which says the disc that is in");
+	ck(!strcmp(rows[GM_QUIT].label, "Quit"), "and moves no other row");
 }
 
 /* The save slots, and the one constant that survived a rename by being written

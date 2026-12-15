@@ -44,13 +44,22 @@ inside it:
 
 ```
 Bios/syscard3.pce             TurboGrafx-16 CD games (.chd, .cue, .m3u ...)
+Bios/mpr-17933.bin            Saturn games, USA and Europe
+Bios/sega_101.bin             Saturn games, Japan
 ```
 
 That one is required: a PC Engine CD will not start without it, and TortOS says
 so by name rather than letting the core refuse the disc. HuCards on the same
 shelf need nothing and are unaffected.
 
-Nothing else on the shelf needs a BIOS. mGBA has a built-in one, so Game Boy
+Saturn, which only the RG353VS and RG ARC-D have, needs one of its two, or any
+Saturn BIOS named `saturn_bios.bin`. A Saturn game on several discs goes in
+`Roms/Saturn` with an `.m3u` beside it, a text file with the name of each
+disc's `.cue` or `.chd` on a line of its own. Start the `.m3u`, and the in-game
+menu has a **Disc** row: left, right or A puts another disc in, and a save
+state remembers which one was in.
+
+Nothing else needs a BIOS. mGBA has a built-in one, so Game Boy
 Advance runs without the real thing; if you want the original it is
 `Bios/gba_bios.bin`, and the difference is the boot animation.
 

@@ -8937,6 +8937,7 @@ static int gm_build(app *a, menu_row *out, gm_bufs *b)
 	u.dmode  = DMODES[owner_view(a)->dmode].label;
 	u.earned = chv_earned();
 	u.total  = chv_count();
+	u.disc   = plat_resident_disc(&u.discs);
 	return gm_rows(&u, out, b);
 }
 
@@ -11449,15 +11450,15 @@ static void cheevos_screen(app *a, SDL_Texture *bg, bool over_shelf)
  * panel under the cursor - the same reason the shelf menus have a fixed width. */
 static int gm_width(app *a)
 {
-	menu_row rows[GM_ROWS];
+	menu_row rows[GM_MAX];
 	gm_bufs b;
-	int w = 0, k;
+	int w = 0, k, n;
 
-	gm_build(a, rows, &b);
+	n = gm_build(a, rows, &b);
 	for (k = 0; k < DMODE_COUNT; k++) {
 		int mw;
 		rows[GM_DISPLAY].value = DMODES[k].label;
-		mw = menu_measure(rows, GM_ROWS, NULL);
+		mw = menu_measure(rows, n, NULL);
 		if (mw > w) w = mw;
 	}
 	return w;
@@ -11523,6 +11524,15 @@ static menu_result gm_key(app *a, void *ctx, in_button key, int sel)
 	 * into it. */
 	if (sel == GM_DISPLAY && (key == IN_LEFT || key == IN_RIGHT)) {
 		gm_cycle_display(a, key == IN_RIGHT ? 1 : -1);
+		return MENU_STAY;
+	}
+	/* Put in while the menu is up, and the row says which is in now. Back in
+	 * the game the tray closes on it a moment later, as a game expects. */
+	if (sel == GM_DISC && (key == IN_LEFT || key == IN_RIGHT || key == IN_ACCEPT)) {
+		int n, d = plat_resident_disc(&n);
+
+		if (n > 1)
+			plat_resident_set_disc((d - 1 + (key == IN_LEFT ? n - 1 : 1)) % n + 1);
 		return MENU_STAY;
 	}
 	if (key != IN_ACCEPT) return MENU_STAY;
@@ -11768,13 +11778,20 @@ static void launch(app *a)
 	 * cartridge on the shelf because a CD would have needed one is a worse
 	 * failure than the one being fixed. */
 	if (s->disc_bios[0] && lib_is_disc(v->list.items[v->cursor].file)) {
-		char fw[CFG_STR * 3];
+		char fw[CFG_STR * 3], any[CFG_STR], *one, *next = any;
+		bool have = false;
 
-		snprintf(fw, sizeof fw, "%s/%s", bios, s->disc_bios);
-		if (access(fw, R_OK) != 0) {
+		/* Any one of them will do, where a machine has several */
+		snprintf(any, sizeof any, "%s", s->disc_bios);
+		while (!have && (one = strsep(&next, ",")) != NULL) {
+			snprintf(fw, sizeof fw, "%s/%s", bios, one);
+			have = access(fw, R_OK) == 0;
+		}
+		if (!have) {
 			char msg[CFG_STR + 32];
 
-			snprintf(msg, sizeof msg, "needs Bios/%s", s->disc_bios);
+			snprintf(msg, sizeof msg, "needs Bios/%.*s",
+			         (int)strcspn(s->disc_bios, ","), s->disc_bios);
 			wait_panel(a, v->list.items[v->cursor].title, msg);
 			SDL_Delay(2200);
 			plat_input_flush();

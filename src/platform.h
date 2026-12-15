@@ -185,6 +185,10 @@ int  plat_resident_volume(int *count);
 unsigned plat_resident_generation(void);
 /* Path from the most recent PREVIEW message, or "" - the menu's backdrop. */
 const char *plat_resident_last_preview(void);
+/* The disc in, from 1, as Diatom said before the last PAUSED, and how many the
+ * game has: 0 for a cartridge. And putting in another. */
+int  plat_resident_disc(int *count);
+void plat_resident_set_disc(int disc);
 /* Core options the launcher wants applied to every game, read once from
  * the coreopt. namespace. Diatom keeps no per-core knowledge (its register
  * section 12), so the per-core opinions live here. Each entry is a whole

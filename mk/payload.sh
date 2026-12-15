@@ -8,6 +8,8 @@
 #   DEVICE=brick TORTOS_ELF=... MUSE_ELF=... DIATOM_ELF=... VENDOR_DIR=... \
 #       BTPLAYER_ELF=... OUT=... mk/payload.sh
 #
+# CORES_DIR for a device with cores of its own (config/systems-<device>.cfg).
+#
 # BTPLAYER_ELF only for a device with Bluetooth: tools/btplayer.c, which
 # plastron's /etc/init.d/bluetooth runs from the card.
 #
@@ -58,6 +60,12 @@ fi
 # down reads it to create the ROM folders. Both run on the host, before any
 # database exists.
 cp "$ROOT/config/systems.cfg" "$P/"
+cp "$VENDOR_DIR/cores/"*.so "$P/cores/"
+# And a device's own, whose cores are built for it alone (CORES_DIR)
+if [ -f "$ROOT/config/systems-$DEVICE.cfg" ]; then
+	grep '^sys|' "$ROOT/config/systems-$DEVICE.cfg" >> "$P/systems.cfg"
+	if [ -n "${CORES_DIR:-}" ]; then cp "$CORES_DIR/"*_libretro.so "$P/cores/"; fi
+fi
 cp -R "$ROOT/res/cards/." "$P/cards/"     # the classic/ and fancy/ sets
 cp "$ROOT/res/fonts/menu.ttf" "$P/"       # the UI face, and the in-game menu's
 cp "$ROOT/res/singles.png" "$P/"          # Muse's cover for Singles, the loose songs
@@ -84,7 +92,6 @@ cp "$ROOT/res/ssl/cacert.pem" "$P/"
 mkdir -p "$OUT/Licenses"
 cp "$ROOT/THIRD-PARTY-LICENSES.md" "$OUT/Licenses/TortOS.md"
 cp "$DIATOM_ELF" "$P/diatom"
-cp "$VENDOR_DIR/cores/"*.so "$P/cores/"
 
 # Every system on the shelf must have its core on the card.
 #
@@ -95,7 +102,7 @@ cp "$VENDOR_DIR/cores/"*.so "$P/cores/"
 # cards open onto nothing is a worse failure than a build that refuses.
 missing=
 for core in $(awk -F'|' '$1=="sys"{gsub(/^[ \t]+|[ \t]+$/,"",$4); print $4}' \
-              "$ROOT/config/systems.cfg" | sort -u); do
+              "$P/systems.cfg" | sort -u); do
 	[ -f "$P/cores/${core}_libretro.so" ] || missing="$missing $core"
 done
 if [ -n "$missing" ]; then
@@ -113,7 +120,7 @@ chmod +x "$P/launch.sh" "$P/tortos.elf" "$P/diatom" "$P/muse"
 
 # One ROM folder per system, with the .media folder box art goes in. Read from
 # systems.cfg (awk, not sed: folder names contain spaces).
-awk -F'|' '$1=="sys"{gsub(/^[ \t]+|[ \t]+$/,"",$3); print $3}' "$ROOT/config/systems.cfg" |
+awk -F'|' '$1=="sys"{gsub(/^[ \t]+|[ \t]+$/,"",$3); print $3}' "$P/systems.cfg" |
 while IFS= read -r folder; do
 	mkdir -p "$OUT/Roms/$folder/.media"
 done
