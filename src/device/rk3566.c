@@ -112,8 +112,8 @@ static void take_from_splash(void)
 }
 
 /* Black around the picture, then the picture: 1024x768 down to 640x480, and on
- * a portrait panel a quarter turn counter-clockwise, as on the Pixel 2, whose
- * panel reports the same rotation as the RG ARC-D's. */
+ * a portrait panel, the RG ARC-D's, a quarter turn clockwise: the other way
+ * from the Pixel 2's, though the two report the same rotation. */
 static void show_screen(void)
 {
 	SDL_Rect dest = { (panel_w - 640) / 2, (panel_h - 480) / 2, 640, 480 };
@@ -121,7 +121,7 @@ static void show_screen(void)
 	SDL_SetRenderTarget(ren, NULL);
 	SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
 	SDL_RenderClear(ren);
-	SDL_RenderCopyEx(ren, screen_tex, NULL, &dest, panel_h > panel_w ? -90 : 0, NULL,
+	SDL_RenderCopyEx(ren, screen_tex, NULL, &dest, panel_h > panel_w ? 90 : 0, NULL,
 	                 SDL_FLIP_NONE);
 	SDL_RenderPresent(ren);
 	SDL_SetRenderTarget(ren, screen_tex);
@@ -256,10 +256,9 @@ static int fd_power = -1;   /* "rk805 pwrkey" */
 static int jack_fd = -1;    /* "rk817_int Headphones": the jack switch, for the settings */
 static int dbg_input;
 
-/* Kernel code -> TortOS button, by what is printed on the key. On the RG353VS
- * the A cap is on the right and sends EAST, B at the bottom SOUTH. On the RG
- * ARC-D the A cap sends BTN_A, which is SOUTH, and B BTN_B, EAST, so there the
- * two are exchanged (input_scan; it is the one with a C button). L2, R2, C and
+/* Kernel code -> TortOS button, by what is printed on the key. The A cap sends
+ * EAST and B SOUTH, on both devices: pressed and read on an RG ARC-D
+ * 2026-12-15, whose device tree has the two the other way round. L2, R2, C and
  * Z have no use here. Function is MENU, handled apart below; the device tree
  * calls it BTN_BACK. */
 static struct { int code; in_button b; } keymap[] = {
@@ -324,13 +323,7 @@ static void input_scan(void)
 		ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys);
 		ioctl(fd, EVIOCGBIT(EV_SW, sizeof sw), sw);
 		ioctl(fd, EVIOCGBIT(EV_ABS, sizeof abs_), abs_);
-		if (fd_pad < 0 && BIT_IS_SET(keys, BTN_SOUTH)) {
-			fd_pad = fd;
-			if (BIT_IS_SET(keys, BTN_C)) {          /* the RG ARC-D */
-				keymap[0].code = BTN_SOUTH;
-				keymap[1].code = BTN_EAST;
-			}
-		}
+		if (fd_pad < 0 && BIT_IS_SET(keys, BTN_SOUTH))        fd_pad = fd;
 		else if (fd_home < 0  && BIT_IS_SET(keys, BTN_BACK))            fd_home = fd;
 		else if (fd_stick < 0 && BIT_IS_SET(abs_, ABS_X)) {
 			fd_stick = fd;
