@@ -470,7 +470,8 @@ static bool info_says(const char *mac, const char *needle)
 /* Whether BlueZ wrote a link key for this device, which is the only thing
  * that makes a bond survive bluetoothd restarting. `Paired: yes` does not say
  * so: it is true of a key held in memory too. */
-static bool bond_has_key(const char *mac)
+/* Whether the bond's info file on disk has a line starting with `line`. */
+static bool bond_says(const char *mac, const char *line_start)
 {
 	DIR *ad;
 	struct dirent *a;
@@ -485,12 +486,14 @@ static bool bond_has_key(const char *mac)
 		snprintf(path, sizeof path, "%s/%s/%.17s/info", BONDS, a->d_name, mac);
 		if (!(f = fopen(path, "r"))) continue;
 		while (fgets(line, sizeof line, f))
-			if (!strncmp(line, "[LinkKey]", 9)) { found = true; break; }
+			if (!strncmp(line, line_start, strlen(line_start))) { found = true; break; }
 		fclose(f);
 	}
 	closedir(ad);
 	return found;
 }
+
+static bool bond_has_key(const char *mac) { return bond_says(mac, "[LinkKey]"); }
 
 bool bt_pair(const char *mac, char *err, size_t n)
 {
@@ -528,6 +531,12 @@ bool bt_pair(const char *mac, char *err, size_t n)
 	/* Trusted, or it will not reconnect on its own at the next boot - which
 	 * is the whole reason the bond is worth having. */
 	btctl(out, sizeof out, BT_ASK_S, "trust", mac);
+	/* And on disk before this returns: the headset's PCM is written next,
+	 * from the bonds that say Trusted (bt-alsa.sh), and bluetoothd writes the
+	 * file a moment after `trust` answers. On the RG353VS it wasn't there
+	 * yet, so the PCM was missing and the sound stayed on the speaker. Two
+	 * seconds at most */
+	for (int i = 0; i < 20 && !bond_says(mac, "Trusted=true"); i++) usleep(100000);
 	return true;
 }
 
