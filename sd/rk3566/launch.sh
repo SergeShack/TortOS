@@ -147,6 +147,9 @@ bt_reconnect() {
 			# every pass connected it for four seconds at a time and published
 			# a sink each time. See bond_name in src/bt.c.
 			grep -q '^\[LinkKey\]' "$d/info" 2> /dev/null || continue
+			# a headset: an Audio Sink. Gamepads reconnect by themselves, and have
+			# no sound
+			grep -qi '^Services=.*0000110b-' "$d/info" 2> /dev/null || continue
 			bonds="$bonds $(basename "$d")"
 		done
 		# Whoever is already connected first, and nobody dialed while one is:

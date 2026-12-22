@@ -34,6 +34,8 @@ typedef struct {
 	char name[BT_NAME_MAX];
 	bool bonded;         /* trusted and keyed, so it reconnects on its own at boot */
 	bool connected;
+	bool audio;          /* a headset (A2DP sink), not a gamepad or the like;
+	                      * known for a bonded one, from its bond */
 } bt_device;
 
 typedef enum { BT_NO_ADAPTER, BT_POWERED_OFF, BT_READY } bt_state;
@@ -117,6 +119,10 @@ void bt_loop_wake(void);
 bool bt_disconnect(const char *mac);
 /* Disconnect every connected bonded device but `keep`, and return how many.
  * For the Bluetooth screen, where connecting a headset means choosing it. */
+/* Whether `mac` plays sound, an A2DP sink, as bluetoothctl knows it once it
+ * is paired: a headset, and not a gamepad. Only a headset has its sound
+ * routed to it, or bumps another off. */
+bool bt_is_audio(const char *mac);
 int  bt_disconnect_others(const char *keep);
 bool bt_forget(const char *mac);
 

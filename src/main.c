@@ -5104,11 +5104,11 @@ static int menu_build(app *a, screen_id screen, int sys,
 				btname[0] = '\0';
 				if (nb > 0 && bt_status() == BT_READY) {
 					bt_mark_connected_now(bd, nb);
+					/* The headset first, where the sound is; a gamepad
+					 * when it is the only one */
 					for (i = 0; i < nb; i++)
-						if (bd[i].connected) {
+						if (bd[i].connected && (bd[i].audio || !btname[0]))
 							snprintf(btname, sizeof btname, "%s", bd[i].name);
-							break;
-						}
 				}
 			}
 			u.bt_name = btname[0] ? btname : NULL;
@@ -7123,10 +7123,14 @@ static void bt_screen(app *a)
 							 * both do could knock each other off forever. Neither
 							 * headset reconnected by itself within a minute of the
 							 * Brick disconnecting it, so paired stays paired. */
-							int bumped;
+							int bumped = 0;
 
-							bt_await_route(d->mac);
-							bumped = bt_disconnect_others(d->mac);
+							/* A gamepad has no sound to wait for, and takes
+							 * no headset away */
+							if (bt_is_audio(d->mac)) {
+								bt_await_route(d->mac);
+								bumped = bt_disconnect_others(d->mac);
+							}
 
 							d->connected = true;
 							snprintf(u.note, sizeof u.note, "%s",

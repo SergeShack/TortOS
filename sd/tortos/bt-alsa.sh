@@ -40,6 +40,9 @@ bt_write_asoundrc() {
 		[ -d "$d" ] || continue
 		grep -q '^Trusted=true' "$d/info" 2> /dev/null || continue
 		grep -q '^\[LinkKey\]' "$d/info" 2> /dev/null || continue   # see bt_reconnect
+		# a headset: an Audio Sink. Gamepads reconnect by themselves, and have
+		# no sound
+		grep -qi '^Services=.*0000110b-' "$d/info" 2> /dev/null || continue
 		mac=$(basename "$d")
 		cat >> "$rc.tmp" <<-EOF
 		pcm.$(bt_pcm_name "$mac") {

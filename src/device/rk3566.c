@@ -29,7 +29,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <errno.h>
 #include <sys/ioctl.h>
+#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -359,6 +361,17 @@ static void drain(int fd)
 	while (fd >= 0 && read(fd, &ev, sizeof ev) == (ssize_t)sizeof ev) { }
 }
 
+/* Gamepads that come and go: see ext_scan, below */
+#define EXT_MAX 4
+static struct ext_pad {
+	int   fd;
+	dev_t dev;
+	bool  held[IN_COUNT];
+	struct { int mid, half, way; } axis[2];
+	int   hat[2];
+	bool  generic;   /* hid-generic's: its buttons in HID order, by label */
+} ext[EXT_MAX] = { { .fd = -1 }, { .fd = -1 }, { .fd = -1 }, { .fd = -1 } };
+
 /* Throw away everything that queued up while a game owned the screen. */
 void plat_input_flush(void)
 {
@@ -372,6 +385,12 @@ void plat_input_flush(void)
 	drain(fd_keys);
 	drain(fd_power);
 	axis[0].way = axis[1].way = 0;
+	for (int i = 0; i < EXT_MAX; i++)
+		if (ext[i].fd >= 0) {
+			drain(ext[i].fd);
+			memset(ext[i].held, 0, sizeof ext[i].held);
+			ext[i].axis[0].way = ext[i].axis[1].way = ext[i].hat[0] = ext[i].hat[1] = 0;
+		}
 }
 
 /* No wait here, unlike the Brick: the keys are read straight from the kernel,
@@ -471,6 +490,154 @@ static void poll_stick(in_state *st)
 			stick_event(st, ev.code == ABS_X ? 0 : 1, ev.value);
 }
 
+/* ---- gamepads that come and go ---- */
+
+/* A Bluetooth or USB gamepad, the same player as the device's own buttons, as
+ * diatom's port/rk3566.c has it in games. Its buttons by position, as Linux
+ * names a gamepad's, so the keymap above is its too; its d-pad a hat on most,
+ * its left stick a d-pad, its Home (PS, Guide) MENU. Found when /dev/input
+ * changes; when it reads as gone, whatever it held is let go. */
+static struct timespec input_dir;
+
+static dev_t fd_dev(int fd)
+{
+	struct stat sb;
+
+	return fd >= 0 && fstat(fd, &sb) == 0 ? sb.st_rdev : 0;
+}
+
+static bool dev_open(dev_t d)
+{
+	const int own[] = { fd_pad, fd_home, fd_stick, fd_keys, fd_power, jack_fd };
+	size_t i;
+
+	for (i = 0; i < sizeof own / sizeof own[0]; i++)
+		if (own[i] >= 0 && fd_dev(own[i]) == d) return true;
+	for (i = 0; i < EXT_MAX; i++)
+		if (ext[i].fd >= 0 && ext[i].dev == d) return true;
+	return false;
+}
+
+static void ext_set(in_state *st, struct ext_pad *e, in_button b, bool down)
+{
+	if (b == IN_NONE || e->held[b] == down) return;
+	e->held[b] = down;
+	plat_set_btn(st, b, down);
+}
+
+/* Which pads say where their buttons are. hid-playstation, hid-nintendo and
+ * the rest name them by position, as Linux means a gamepad's to be named.
+ * hid-generic only numbers them as the pad's report does, and on the pads it
+ * gets - Android ones, Xbox-lettered - that order is the
+ * letters': button 1 is A at the bottom, 2 is B at the right */
+static bool ext_generic(int i)
+{
+	char p[64], l[128];
+	ssize_t n;
+
+	snprintf(p, sizeof p, "/sys/class/input/event%d/device/device/driver", i);
+	if ((n = readlink(p, l, sizeof l - 1)) <= 0) return false;
+	l[n] = '\0';
+	return strstr(l, "/hid-generic") != NULL;
+}
+
+/* The code a key is taken as. These menus go by the letter on the button,
+ * which the hints on screen name, so an Xbox-lettered pad's A, at the bottom,
+ * is A here, where the device's own A is at the right. Games go by position
+ * (diatom's port), as the device's own buttons do */
+static int ext_code(const struct ext_pad *e, int code)
+{
+	if (!e->generic) return code;
+	if (code == BTN_SOUTH) return BTN_EAST;
+	if (code == BTN_EAST)  return BTN_SOUTH;
+	return code;
+}
+
+static void ext_scan(void)
+{
+	unsigned long keys[NLONGS(KEY_MAX)];
+	struct input_absinfo info;
+	struct stat sb;
+	char path[32], name[64];
+	int i, a, fd, slot;
+
+	if (stat("/dev/input", &sb) != 0) return;
+	if (sb.st_mtim.tv_sec == input_dir.tv_sec && sb.st_mtim.tv_nsec == input_dir.tv_nsec)
+		return;
+	input_dir = sb.st_mtim;
+	for (i = 0; i < 32; i++) {
+		snprintf(path, sizeof path, "/dev/input/event%d", i);
+		if (stat(path, &sb) != 0 || dev_open(sb.st_rdev)) continue;
+		for (slot = 0; slot < EXT_MAX && ext[slot].fd >= 0; slot++) { }
+		if (slot == EXT_MAX) return;
+		if ((fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0) continue;
+		memset(keys, 0, sizeof keys);
+		ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys);
+		if (!BIT_IS_SET(keys, BTN_SOUTH)) { close(fd); continue; }
+		memset(&ext[slot], 0, sizeof ext[slot]);
+		ext[slot].fd = fd;
+		ext[slot].dev = sb.st_rdev;
+		ext[slot].generic = ext_generic(i);
+		for (a = 0; a < 2; a++)
+			if (ioctl(fd, EVIOCGABS(a == 0 ? ABS_X : ABS_Y), &info) == 0) {
+				ext[slot].axis[a].mid  = (info.minimum + info.maximum) / 2;
+				ext[slot].axis[a].half = abs(info.maximum - info.minimum) / 2;
+			}
+		name[0] = '\0';
+		ioctl(fd, EVIOCGNAME(sizeof name), name);
+		fprintf(stderr, "input: gamepad \"%s\" (event%d)%s\n", name, i,
+		        ext[slot].generic ? ", buttons by letter" : "");
+	}
+}
+
+static void ext_poll(in_state *st, struct ext_pad *e)
+{
+	static const in_button neg[2] = { IN_LEFT, IN_UP }, pos[2] = { IN_RIGHT, IN_DOWN };
+	struct input_event ev;
+	ssize_t n;
+	size_t k;
+	int b;
+
+	while ((n = read(e->fd, &ev, sizeof ev)) == (ssize_t)sizeof ev) {
+		if (ev.type == EV_KEY && ev.value != 2) {
+			if (ev.code == BTN_MODE) {
+				/* MENU as Function's tap: down, then up the next poll */
+				if (ev.value) { plat_set_btn(st, IN_MENU, true); menu_release_next = true; }
+				continue;
+			}
+			for (k = 0; k < sizeof keymap / sizeof keymap[0]; k++)
+				if (keymap[k].code == ext_code(e, ev.code))
+					ext_set(st, e, keymap[k].b, ev.value == 1);
+		} else if (ev.type == EV_ABS && (ev.code == ABS_HAT0X || ev.code == ABS_HAT0Y)) {
+			int i = ev.code == ABS_HAT0Y;
+			int way = ev.value < 0 ? -1 : ev.value > 0;
+
+			if (way == e->hat[i]) continue;
+			if (e->hat[i]) ext_set(st, e, e->hat[i] < 0 ? neg[i] : pos[i], false);
+			if (way)       ext_set(st, e, way < 0 ? neg[i] : pos[i], true);
+			e->hat[i] = way;
+		} else if (ev.type == EV_ABS && (ev.code == ABS_X || ev.code == ABS_Y)) {
+			int i = ev.code == ABS_Y, way = e->axis[i].way;
+			int off = (ev.value - e->axis[i].mid) * 100;
+
+			if (e->axis[i].half <= 0) continue;
+			if (off <= -e->axis[i].half * 50)     way = -1;
+			else if (off >= e->axis[i].half * 50) way = 1;
+			else if (abs(off) < e->axis[i].half * 40) way = 0;
+			if (way == e->axis[i].way) continue;
+			if (e->axis[i].way) ext_set(st, e, e->axis[i].way < 0 ? neg[i] : pos[i], false);
+			if (way)            ext_set(st, e, way < 0 ? neg[i] : pos[i], true);
+			e->axis[i].way = way;
+		}
+	}
+	if (n < 0 && errno != EAGAIN) {          /* ENODEV: it went */
+		for (b = 0; b < IN_COUNT; b++) ext_set(st, e, (in_button)b, false);
+		close(e->fd);
+		e->fd = -1;
+		fprintf(stderr, "input: a gamepad went\n");
+	}
+}
+
 void plat_input_poll(in_state *st)
 {
 	SDL_Event e;
@@ -492,6 +659,9 @@ void plat_input_poll(in_state *st)
 	poll_stick(st);
 	poll_fd(fd_keys, st);
 	poll_fd(fd_power, st);
+	ext_scan();
+	for (int i = 0; i < EXT_MAX; i++)
+		if (ext[i].fd >= 0) ext_poll(st, &ext[i]);
 }
 
 bool device_power_pressed(void)

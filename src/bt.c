@@ -331,11 +331,11 @@ bt_state bt_status(void)
 }
 
 /* Read Name= out of a bond's info file. */
-static bool bond_name(const char *dir, const char *mac, char *out, size_t n)
+static bool bond_name(const char *dir, const char *mac, char *out, size_t n, bool *audio)
 {
 	char path[600], line[256];
 	FILE *f;
-	bool trusted = false, named = false, keyed = false;
+	bool trusted = false, named = false, keyed = false, sink = false;
 
 	snprintf(path, sizeof path, "%s/%s/info", dir, mac);
 	if (!(f = fopen(path, "r"))) return false;
@@ -350,12 +350,17 @@ static bool bond_name(const char *dir, const char *mac, char *out, size_t n)
 			named = true;
 		} else if (!strcmp(line, "Trusted=true")) {
 			trusted = true;
-		} else if (!strcmp(line, "[LinkKey]")) {
+		} else if (!strcmp(line, "[LinkKey]") || !strcmp(line, "[LongTermKey]")) {
+			/* LongTermKey: a Bluetooth LE bond, a gamepad's that is HID over
+			 * GATT */
 			keyed = true;
+		} else if (!strncmp(line, "Services=", 9) && strstr(line, "0000110b-")) {
+			sink = true;                      /* Audio Sink */
 		}
 	}
 	fclose(f);
 	(void)named;
+	if (audio) *audio = sink;
 	/* Trusted AND keyed. Trust alone is what a memory-only pairing leaves on
 	 * the card after bluetoothd restarts: a record that connects and drops
 	 * every 25 seconds, which this listed as paired and bt_reconnect kept
@@ -381,7 +386,7 @@ int bt_bonded(bt_device *out, int max)
 		if (!(dd = opendir(adapter))) continue;
 		while ((d = readdir(dd)) && n < max) {
 			if (!bt_mac_valid(d->d_name)) continue;
-			if (!bond_name(adapter, d->d_name, out[n].name, BT_NAME_MAX))
+			if (!bond_name(adapter, d->d_name, out[n].name, BT_NAME_MAX, &out[n].audio))
 				continue;                     /* bonded but not trusted */
 			snprintf(out[n].mac, BT_MAC_MAX, "%s", d->d_name);
 			out[n].bonded = true;
@@ -493,7 +498,12 @@ static bool bond_says(const char *mac, const char *line_start)
 	return found;
 }
 
-static bool bond_has_key(const char *mac) { return bond_says(mac, "[LinkKey]"); }
+static bool bond_has_key(const char *mac)
+{
+	return bond_says(mac, "[LinkKey]") || bond_says(mac, "[LongTermKey]");
+}
+
+bool bt_is_audio(const char *mac) { return bt_mac_valid(mac) && info_says(mac, "UUID: Audio Sink"); }
 
 bool bt_pair(const char *mac, char *err, size_t n)
 {
@@ -516,7 +526,7 @@ bool bt_pair(const char *mac, char *err, size_t n)
 
 	if (!info_says(mac, "Paired: yes")) {
 		if (err) snprintf(err, n, "%s", strstr(out, "AuthenticationFailed")
-		                  ? "the headset refused the pairing"
+		                  ? "the device refused the pairing"
 		                  : "pairing did not complete");
 		return false;
 	}
@@ -613,7 +623,8 @@ int bt_disconnect_others(const char *keep)
 
 	bt_mark_connected_now(bonded, n);
 	for (i = 0; i < n; i++)
-		if (bonded[i].connected && strcasecmp(bonded[i].mac, keep) &&
+		/* Headsets only: connecting one doesn't take a gamepad away */
+		if (bonded[i].connected && bonded[i].audio && strcasecmp(bonded[i].mac, keep) &&
 		    bt_disconnect(bonded[i].mac))
 			gone++;
 	return gone;
@@ -711,6 +722,7 @@ void bt_loop_wake(void) { }
 bool bt_disconnect(const char *m) { (void)m; return false; }
 int  bt_disconnect_others(const char *k) { (void)k; return 0; }
 bool bt_forget(const char *m) { (void)m; return false; }
+bool bt_is_audio(const char *m) { (void)m; return false; }
 bool bt_asoundrc(const char *t, const char *d) { (void)t; (void)d; return false; }
 
 #endif
