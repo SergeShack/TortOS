@@ -99,6 +99,7 @@ Write `TortOS-v<version>-rk3566.img.xz` to a card with any program that writes d
 - **RG353VS:** the card goes in TF1. For Down To The Wire, the cable goes in the port marked DC.
 - **Buttons:** the function button is MENU. On the RG ARC-D, C and Z are R1 and L1.
 - **Saturn** needs a BIOS, as above. A game on several discs gets a Disc row in the in-game menu.
+- **Bluetooth** headphones and gamepads, from **MENU > Bluetooth**. A gamepad plays as player 1, beside the device's own buttons; there is no player 2 yet.
 - **Not there yet:** System Update, HDMI and the RG ARC-D's touchscreen. A new version is written to the card as the first was, so copy the saves off it before.
 
 The TortOS Installer doesn't know these devices.
@@ -209,11 +210,22 @@ Sign in to your RetroAchievements account under **MENU > Cheevos**. The first ti
 </details>
 
 <details>
+<summary><b>Can I use a Bluetooth gamepad?</b></summary>
+
+On the RG353VS and the RG ARC-D, yes, as player 1. Put it in pairing mode, open **MENU > Bluetooth**, press **Y** to search and **A** to pair. It reconnects by itself when it's switched on. In the menus its buttons go by their letters; in games by their position, like the device's own. Home (PS, Guide) opens the menu.
+
+Tested with one Bluetooth LE pad with Xbox letters. The drivers for DualShock and DualSense, Switch Pro and Joy-Con, and Xbox pads are in, but untested.
+
+</details>
+
+<details>
 <summary><b>Can I use Bluetooth headphones?</b></summary>
 
 Yes, on the Brick, the RG353VS and the RG ARC-D. Put them in pairing mode, open **MENU > Bluetooth**, press **Y** to search and **A** to pair. They reconnect by themselves from then on. Wired headphones always win when they're plugged in.
 
 The Brick's volume buttons set the headphones' volume, and the headphones' own volume buttons move the Brick's. On a few headphones, the Brick's buttons set only the starting volume; after that, change it on the headphones themselves. Play, pause and skip on the headphones control Muse.
+
+On the RG353VS and RG ARC-D the volume is the device's: each press on the headphones moves it one step. Headphones already at their own top or bottom send nothing more that way, so use the device's buttons then.
 
 The Pixel 2 has no Bluetooth: use wired headphones, or a USB-C headphone adapter.
 
