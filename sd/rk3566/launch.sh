@@ -130,7 +130,9 @@ bt_reconnect() {
 	[ -e /sys/class/bluetooth/hci0 ] || return 0
 	adapter=$(hciconfig hci0 2> /dev/null | sed -n 's/.*BD Address: \([0-9A-F:]*\).*/\1/p')
 	[ -n "$adapter" ] || return 0
+	echo "bt: watching for headsets on $adapter" >> "$LOG"
 	latest=
+	published=
 	prev_links=
 	soon=0
 	while :; do
@@ -211,7 +213,11 @@ bt_reconnect() {
 			# speaker meanwhile was never sent back to it.
 			link=$(hcitool con 2> /dev/null |
 				sed -n "s/.*ACL $connected handle \([0-9]*\).*/\1/p" | head -1)
-			printf '%s\n%s\n' "$(bt_pcm_name "$connected")" "$link" \
+			sink=$(bt_pcm_name "$connected")
+			[ "$sink/$link" = "$published" ] ||
+				echo "bt: sound can go to $sink" >> "$LOG"
+			published=$sink/$link
+			printf '%s\n%s\n' "$sink" "$link" \
 				> /tmp/tortos_btsink.tmp && mv /tmp/tortos_btsink.tmp /tmp/tortos_btsink
 			# A headset that goes quiet without a word, put in its case, is
 			# gone only when the link times out: 20 s, the controller's

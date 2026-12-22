@@ -7099,6 +7099,10 @@ static void bt_screen(app *a)
 				 * adapter, then the stack and the radio's power. */
 				if (want && u.state == BT_NO_ADAPTER && !bt_up()) {
 					snprintf(u.note, sizeof u.note, "Bluetooth did not come up");
+					/* An adapter anyway (the start only ran past its
+					 * deadline): the reconnect loop too, or a headset
+					 * paired now plays on the speaker */
+					bt_loop_wake();
 				} else {
 					/* The stack just started: the bonds are readable now
 					 * (on the Brick they're on plastron's state partition,
