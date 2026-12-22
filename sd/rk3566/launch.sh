@@ -215,7 +215,7 @@ bt_reconnect() {
 				sed -n "s/.*ACL $connected handle \([0-9]*\).*/\1/p" | head -1)
 			sink=$(bt_pcm_name "$connected")
 			[ "$sink/$link" = "$published" ] ||
-				echo "bt: sound can go to $sink" >> "$LOG"
+				echo "bt: sound can go to $sink (Wi-Fi at $(wpa_cli -i wlan0 status 2> /dev/null | sed -n 's/^freq=//p') MHz)" >> "$LOG"
 			published=$sink/$link
 			printf '%s\n%s\n' "$sink" "$link" \
 				> /tmp/tortos_btsink.tmp && mv /tmp/tortos_btsink.tmp /tmp/tortos_btsink
