@@ -135,10 +135,14 @@ int bt_mark_connected(const char *text, bt_device *list, int n)
 		         (int)(len < sizeof line ? len : sizeof line - 1), p);
 		p = eol ? eol + 1 : NULL;
 
-		/* ACL only. A SCO link is the headset's microphone channel and says
-		 * nothing about whether audio is going out to it. */
-		if (!(acl = strstr(line, "ACL "))) continue;
-		if (!mac_ok_prefix(acl + 4)) continue;
+		/* ACL, or LE for a gamepad on Bluetooth LE ("< LE <mac> ..."),
+		 * which otherwise read "paired" while it worked. Not SCO: that is
+		 * the headset's microphone channel and says nothing about whether
+		 * audio is going out to it. */
+		if ((acl = strstr(line, "ACL ")))      acl += 4;
+		else if ((acl = strstr(line, "LE ")))  acl += 3;
+		else continue;
+		if (!mac_ok_prefix(acl)) continue;
 
 		/* AND ESTABLISHED. A link being set up is listed too, and reads
 		 * exactly like a working one to anything that only looks for the
@@ -160,7 +164,7 @@ int bt_mark_connected(const char *text, bt_device *list, int n)
 			if (!st || atoi(st + 6) != 1) continue;
 		}
 		for (i = 0; i < n; i++)
-			if (!strncasecmp(list[i].mac, acl + 4, 17)) {
+			if (!strncasecmp(list[i].mac, acl, 17)) {
 				list[i].connected = true;
 				marked++;
 				break;
@@ -428,6 +432,21 @@ int bt_visible(bt_device *out, int max)
 		for (i = 0; i < n; i++)
 			if (!strcasecmp(out[i].mac, bond[j].mac)) break;
 		if (i == n) out[n++] = bond[j];
+	}
+
+	/* Not a second row for a paired one. Some gamepads take a new address
+	 * each time they are put in pairing mode, and BlueZ keeps the old one a
+	 * while, under the same name: the list showed two of the pad, the
+	 * paired one and a ghost. A device of the same name that is not paired
+	 * is left out while the paired one is listed */
+	for (i = 0; i < n; ) {
+		bool ghost = false;
+
+		if (!out[i].bonded && out[i].name[0])
+			for (j = 0; j < n && !ghost; j++)
+				ghost = j != i && out[j].bonded && !strcmp(out[j].name, out[i].name);
+		if (ghost) { memmove(&out[i], &out[i + 1], (size_t)(n - i - 1) * sizeof out[0]); n--; }
+		else i++;
 	}
 	return n;
 }
