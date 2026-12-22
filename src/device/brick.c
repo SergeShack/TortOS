@@ -1205,6 +1205,7 @@ void plat_brightness_set(int level)
  * Bluetooth. */
 bool plat_has_wifi(void)      { return true; }
 bool plat_has_bluetooth(void) { return true; }
+bool plat_bt_soft_volume(void) { return false; }
 
 const char *plat_device_name(void) { return "brick"; }
 

@@ -114,9 +114,9 @@ fi
 chmod +x "$P/launch.sh" "$P/tortos.elf" "$P/diatom" "$P/muse"
 [ -f "$P/btplayer" ] && chmod +x "$P/btplayer"
 
-# The headsets' ALSA config: the Brick's launch.sh sources it at boot, and
-# TortOS runs it after a pair or a forget.
-[ "$DEVICE" = brick ] && cp "$ROOT/sd/tortos/bt-alsa.sh" "$P/"
+# The headsets' ALSA config: the Brick's and the RK3566's launch.sh source it
+# at boot, and TortOS runs it after a pair or a forget.
+case $DEVICE in brick|rk3566) cp "$ROOT/sd/tortos/bt-alsa.sh" "$P/" ;; esac
 
 # One ROM folder per system, with the .media folder box art goes in. Read from
 # systems.cfg (awk, not sed: folder names contain spaces).

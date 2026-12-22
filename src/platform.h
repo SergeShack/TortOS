@@ -326,6 +326,13 @@ int plat_battery_empty_mv(void);
 bool plat_has_wifi(void);
 bool plat_has_bluetooth(void);
 
+/* Whether a headset's volume is turned down by this side, in software
+ * (bluez-alsa's soft volume), rather than by the headset itself. The 0..127
+ * that goes to the headset's mixer control is then a loudness, 10 dB for each
+ * halving, and the levels are spread over it by decibels (main.c,
+ * bt_level_to_127). The headset's own scale is whatever it makes of it. */
+bool plat_bt_soft_volume(void);
+
 /* Whether brightness is FUNCTION with the volume keys, the device having no
  * brightness keys of its own. What MENU > Controls calls them (controls.h). */
 bool plat_brightness_on_volume(void);

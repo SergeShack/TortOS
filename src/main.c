@@ -2229,6 +2229,35 @@ static void aout_tell_diatom(const aout_state *s, const char *dev, bool force,
  * connect - waits two seconds before the next, because each is a mixer open. */
 static bool g_game_ticking;     /* inside on_game_tick: a game is running */
 
+/* A level of `max` as the headset mixer's 0..127, and back. Linear where the
+ * headset turns itself down, as it chooses its own curve. Where this side
+ * does (plat_bt_soft_volume), the 0..127 is a loudness, 10 dB a halving:
+ * linear put the top half of the levels in the top 6 dB, and on the RG353VS
+ * one pair of earbuds was comfortable only at the bottom two. So a table,
+ * over the twenty levels: -60 dB at the first above silence, small steps
+ * through the -45 to -35 dB that earbuds are listened to at, around the
+ * middle of the scale, and bigger ones from there up to 0 dB at the top. Each
+ * a different 0..127, which near the bottom has few values to give. */
+static const unsigned char bt_soft_levels[21] = {
+	0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 17, 21, 26, 33, 42, 54, 70, 95, 127
+};
+static int bt_level_to_127(int level, int max)
+{
+	if (level <= 0) return 0;
+	if (level >= max) return 127;
+	if (!plat_bt_soft_volume()) return (level * 127 + max / 2) / max;
+	return bt_soft_levels[(level * 20 + max / 2) / max];
+}
+static int bt_127_to_level(int v, int max)
+{
+	int i, best = 0;
+
+	if (!plat_bt_soft_volume()) return (v * max + 63) / 127;
+	for (i = 1; i <= 20; i++)
+		if (abs(bt_soft_levels[i] - v) < abs(bt_soft_levels[best] - v)) best = i;
+	return (best * max + 10) / 20;
+}
+
 static void bt_volume_follow(const char *out, bool fresh)
 {
 	static int      sent = -1;
@@ -2272,14 +2301,14 @@ static void bt_volume_follow(const char *out, bool fresh)
 				bool echo = !strcmp(who, sent_to) && now - sent_at < 1000;
 				int  have = g_game_ticking && level >= 0 ? level : plat_volume_get();
 
-				want = (hv * PLAT_VOL_MAX + 63) / 127;
+				want = bt_127_to_level(hv, PLAT_VOL_MAX);
 				if (!echo && want != have) {
 					if (g_game_ticking)
 						plat_resident_line("SETLEVEL\tkind=volume\tindex=%d\tcount=%d",
 						                   want, PLAT_VOL_MAX + 1);
 					else
 						plat_volume_nudge(want - have);
-					sent = (want * 127 + PLAT_VOL_MAX / 2) / PLAT_VOL_MAX;
+					sent = bt_level_to_127(want, PLAT_VOL_MAX);
 					snprintf(sent_to, sizeof sent_to, "%s", out);
 					fprintf(stderr, "audio: %s's own buttons: %d/127, level %d of %d\n",
 					        out, hv, want, PLAT_VOL_MAX);
@@ -2291,7 +2320,7 @@ static void bt_volume_follow(const char *out, bool fresh)
 	}
 	if (level < 0) { level = plat_volume_get(); count = PLAT_VOL_MAX + 1; }
 	if (level < 0 || count < 2) return;
-	v = (level * 127 + (count - 1) / 2) / (count - 1);
+	v = bt_level_to_127(level, count - 1);
 	/* And again for a different headset at the same level: with two connected
 	 * the sound can move between them, and a link handle is no help there - it
 	 * is reused. */

@@ -899,10 +899,14 @@ void plat_brightness_set(int level)
 	levels_save();
 }
 
-/* The radio is on the board; wlan0 is there once its driver has loaded. Its
- * Bluetooth is not set up yet. */
+/* The radio is on the board; wlan0 is there once its driver has loaded.
+ * Bluetooth is on the same chip, and comes up only when it is turned on, by
+ * plastron's /etc/init.d/bluetooth: a system that has the script has it. */
 bool plat_has_wifi(void)      { return access("/sys/class/net/wlan0", F_OK) == 0; }
-bool plat_has_bluetooth(void) { return false; }
+bool plat_has_bluetooth(void) { return access("/etc/init.d/bluetooth", X_OK) == 0; }
+/* plastron starts bluealsa without --a2dp-volume: one headset took the volume
+ * it was sent and played at full whatever it was */
+bool plat_bt_soft_volume(void) { return true; }
 
 const char *plat_device_name(void) { return "rk3566"; }
 
