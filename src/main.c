@@ -2265,6 +2265,8 @@ static void bt_volume_follow(const char *out, bool fresh)
 	static unsigned retry_at, looked, sent_at;
 	static long     seen;            /* the stamp of the last report read */
 	static bool     primed;
+	static int      heard = -1;      /* the headset's own last number (soft volume) */
+	static char     heard_from[64];
 	int count = 0, level = plat_resident_volume(&count), v;
 	unsigned now = plat_now_ms();
 	struct stat st;
@@ -2301,7 +2303,33 @@ static void bt_volume_follow(const char *out, bool fresh)
 				bool echo = !strcmp(who, sent_to) && now - sent_at < 1000;
 				int  have = g_game_ticking && level >= 0 ? level : plat_volume_get();
 
-				want = bt_127_to_level(hv, PLAT_VOL_MAX);
+				if (plat_bt_soft_volume()) {
+					/* A direction, not a level. With the volume in
+					 * software the headset's number is its own and
+					 * nothing to do with this one: never set from
+					 * here, it started near its top, and on the RG
+					 * ARC-D one press down on the earbuds took a
+					 * game at level 0 to 20, its 119 read as ours.
+					 * Up or down one step on its change; its first
+					 * number after a connect is only noted, and at
+					 * its own top or bottom a press says nothing */
+					int prev = strcmp(heard_from, who) ? -1 : heard;
+
+					snprintf(heard_from, sizeof heard_from, "%s", who);
+					heard = hv;
+					echo = false;
+					want = prev < 0 || hv == prev ? have : have + (hv > prev ? 1 : -1);
+					if (want < 0) want = 0;
+					if (want > PLAT_VOL_MAX) want = PLAT_VOL_MAX;
+				} else {
+					want = bt_127_to_level(hv, PLAT_VOL_MAX);
+				}
+				/* One step at most, whatever came */
+				if (want > have + 1 || want < have - 1) {
+					fprintf(stderr, "audio: %s's own buttons: %d/127 asked level %d from %d, one step only\n",
+					        out, hv, want, have);
+					want = have + (want > have ? 1 : -1);
+				}
 				if (!echo && want != have) {
 					if (g_game_ticking)
 						plat_resident_line("SETLEVEL\tkind=volume\tindex=%d\tcount=%d",

@@ -634,6 +634,10 @@ static void ext_poll(in_state *st, struct ext_pad *e)
 		for (b = 0; b < IN_COUNT; b++) ext_set(st, e, (in_button)b, false);
 		close(e->fd);
 		e->fd = -1;
+		/* And look again at the next poll: a pad that comes back gets
+		 * the same event number and device number, and seen before this
+		 * read as gone it was taken for this one, still open */
+		input_dir.tv_sec = input_dir.tv_nsec = 0;
 		fprintf(stderr, "input: a gamepad went\n");
 	}
 }
