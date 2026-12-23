@@ -91,6 +91,8 @@ cp "$ROOT/res/ssl/cacert.pem" "$P/"
 # folder of its own, where plastron puts its notices and Diatom's beside it
 mkdir -p "$OUT/Licenses"
 cp "$ROOT/THIRD-PARTY-LICENSES.md" "$OUT/Licenses/TortOS.md"
+# and beside them Josefin Sans's license, the menus' face
+cp "$ROOT/res/fonts/OFL.txt" "$OUT/Licenses/JosefinSans-OFL.txt"
 cp "$DIATOM_ELF" "$P/diatom"
 
 # Every system on the shelf must have its core on the card.

@@ -67,7 +67,8 @@ glibc. Their versions and licenses are in plastron's package list,
 
 - `res/fonts/menu.ttf` and `res/fonts/wordmark.ttf` - **Josefin Sans** (regular,
   and thin italic for the wordmark), by Santiago Orozco, SIL Open Font License
-  1.1; full text in `res/fonts/OFL.txt`. TortOS's UI face, the in-game menu's,
+  1.1; full text in `res/fonts/OFL.txt`, shipped as
+  `Licenses/JosefinSans-OFL.txt`. TortOS's UI face, the in-game menu's,
   and the one the boot animation and the system cards are lettered in.
 - `res/ssl/cacert.pem`, shipped as `TortOS/cacert.pem` - **Mozilla's root
   certificate list**, as the curl project publishes it
