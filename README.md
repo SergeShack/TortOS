@@ -100,7 +100,9 @@ Write `TortOS-v<version>-rk3566.img.xz` to a card with any program that writes d
 - **Buttons:** the function button is MENU. On the RG ARC-D, C and Z are R1 and L1.
 - **Saturn** needs a BIOS, as above. A game on several discs gets a Disc row in the in-game menu.
 - **Bluetooth** headphones and gamepads, from **MENU > Bluetooth**. A gamepad plays as player 1, beside the device's own buttons; there is no player 2 yet.
-- **Not there yet:** System Update, HDMI and the RG ARC-D's touchscreen. A new version is written to the card as the first was, so copy the saves off it before.
+- **Updating** over Wi-Fi, from **MENU > System Update**: games, music, saves and settings stay on the card. If the power goes while it writes, turn the device on again and it carries on.
+- **Coming from 2.3.1 or before**, which has no System Update: the new version is written to the card as the first was, so copy the saves, games and BIOS files off it before.
+- **Not there yet:** HDMI and the RG ARC-D's touchscreen, and updating from Down To The Wire.
 
 The TortOS Installer doesn't know these devices.
 

@@ -136,6 +136,14 @@ static bool check_span(int card, const up_image *image, up_span s, uint8_t *buf,
 	return true;
 }
 
+/* What was written so far is on the card before anything after it. The kernel
+ * writes in an order of its own otherwise: a card whose power was cut had the
+ * new boot partition whole and the root under it in part */
+static bool in_order(int card, up_result *r)
+{
+	return fsync(card) == 0 || fail(r, "flushing the card: %s", strerror(errno));
+}
+
 /* What was written is on the card, and what is read next comes from it,
  * not from memory: a read-back of the cache proves nothing */
 static bool settle(int card, up_result *r)
@@ -195,8 +203,10 @@ bool up_write(int card, const up_image *image, const up_plan *plan,
 		if (progress)
 			progress(pctx, UP_WRITING, done, total);
 	}
-	if (!put_span(card, plan->boot, held + (plan->boot.from - front.from), scratch, &done,
+	if (!in_order(card, r) ||
+	    !put_span(card, plan->boot, held + (plan->boot.from - front.from), scratch, &done,
 		      total, progress, pctx, r) ||
+	    !in_order(card, r) ||
 	    !put_span(card, plan->loader, held, scratch, &done, total, progress, pctx, r) ||
 	    !settle(card, r))
 		goto out;

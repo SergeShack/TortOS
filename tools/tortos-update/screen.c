@@ -22,6 +22,16 @@
 
 #define PICTURE_BYTES ((size_t)ART_W * ART_H * 4)
 
+/* Which way a portrait panel is mounted: the RG ARC-D's takes the picture a
+ * quarter turn clockwise (src/device/rk3566.c), the Pixel 2's the other way */
+#ifdef UPDATE_RK3566
+#define CLOCKWISE 1
+#define ART_FAILED art_failed_again_xz
+#else
+#define CLOCKWISE 0
+#define ART_FAILED art_failed_xz
+#endif
+
 static uint8_t *picture;      /* what is composed, RGBA */
 static uint8_t *base;         /* the screen under it, RGBA */
 static uint8_t *pieces;       /* the glyphs and the bar's fill */
@@ -78,7 +88,7 @@ static bool use_base(int which)
 	static const struct { const uint8_t *xz; size_t n; } screens[] = {
 		{ art_writing_xz, sizeof art_writing_xz },
 		{ art_checking_xz, sizeof art_checking_xz },
-		{ art_failed_xz, sizeof art_failed_xz },
+		{ ART_FAILED, sizeof ART_FAILED },
 	};
 
 	if (base_is == which) return true;
@@ -159,9 +169,10 @@ static void text(const char *s, int x, int y, bool head)
 /* The framebuffer pixels from (x0, y0) up to (x1, y1), of a w x h one */
 static void fit_area(uint32_t *out, int w, int h, int x0, int y0, int x1, int y1)
 {
-	/* The Pixel's panel is portrait and mounted turned: the picture goes
-	 * onto it a quarter turn counter-clockwise, as TortOS's own does
-	 * (src/device/pixel2.c), at the panel's long side by its short one.
+	/* A portrait panel is mounted turned: the picture goes onto it a quarter
+	 * turn (CLOCKWISE says which way), as TortOS's own does, counter-clockwise
+	 * on the Pixel (src/device/pixel2.c), at the panel's long side by its
+	 * short one.
 	 * Sampled between the picture's pixels, with where each column and row
 	 * falls worked out once, so a redraw is integer sums only. */
 	static int *at_x, *at_y, tw, th;
@@ -191,7 +202,8 @@ static void fit_area(uint32_t *out, int w, int h, int x0, int y0, int x1, int y1
 	for (int y = y0; y < y1; y++)
 		for (int x = x0; x < x1; x++) {
 			/* Where this framebuffer pixel is in the upright picture */
-			int ux = turned ? pw - 1 - y : x, uy = turned ? x : y;
+			int ux = !turned ? x : CLOCKWISE ? y : pw - 1 - y;
+			int uy = !turned ? y : CLOCKWISE ? ph - 1 - x : x;
 			int sx = at_x[ux] >> 8, ax = at_x[ux] & 255, sy = at_y[uy] >> 8, ay = at_y[uy] & 255;
 			int nx = sx + 1 < ART_W ? 4 : 0, ny = sy + 1 < ART_H ? ART_W * 4 : 0;
 			const uint8_t *p = picture + ((size_t)sy * ART_W + sx) * 4;
@@ -245,10 +257,10 @@ static void show(void)
 			int ux0 = dirty.x0 * pw / ART_W - 2, ux1 = dirty.x1 * pw / ART_W + 3;
 			int uy0 = dirty.y0 * ph / ART_H - 2, uy1 = dirty.y1 * ph / ART_H + 3;
 
-			fx0 = turned ? uy0 : ux0;
-			fx1 = turned ? uy1 : ux1;
-			fy0 = turned ? pw - ux1 : uy0;
-			fy1 = turned ? pw - ux0 : uy1;
+			fx0 = !turned ? ux0 : CLOCKWISE ? ph - uy1 : uy0;
+			fx1 = !turned ? ux1 : CLOCKWISE ? ph - uy0 : uy1;
+			fy0 = !turned ? uy0 : CLOCKWISE ? ux0 : pw - ux1;
+			fy1 = !turned ? uy1 : CLOCKWISE ? ux1 : pw - ux0;
 			fx0 = fx0 < 0 ? 0 : fx0;
 			fy0 = fy0 < 0 ? 0 : fy0;
 			fx1 = fx1 > w ? w : fx1;

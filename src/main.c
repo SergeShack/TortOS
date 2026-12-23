@@ -13671,6 +13671,14 @@ static void updater_art(app *a, const char *dir)
 		MENU_RULE,
 		MENU_NOTE("Power button: turn off"),
 	};
+	/* The RG353VS and RG ARC-D, which finish it themselves */
+	const menu_row failed_again[] = {
+		MENU_NOTE("It stopped while writing."),
+		MENU_NOTE("Turn it on again to carry on;"),
+		MENU_NOTE("games and saves are safe."),
+		MENU_RULE,
+		MENU_NOTE("Power button: turn off"),
+	};
 	char path[1024], one[2] = "";
 	FILE *index, *bin, *layout;
 	SDL_Rect bar;
@@ -13687,6 +13695,7 @@ static void updater_art(app *a, const char *dir)
 	        g_menu_seen.value_x, g_menu_seen.value_y, bar.x, bar.y, bar.w, bar.h);
 	fclose(layout);
 	art_frame(a, dir, "failed.rgba", "The update didn't finish", failed, 5);
+	art_frame(a, dir, "failed_again.rgba", "The update didn't finish", failed_again, 5);
 
 	snprintf(path, sizeof path, "%s/pieces.txt", dir);
 	index = fopen(path, "w");

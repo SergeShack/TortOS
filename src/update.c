@@ -133,7 +133,7 @@ bool update_parse(const char *json, size_t len, const char *device,
                   update_release *out, char *why, size_t whyn)
 {
 	update_release r;
-	char tag[32], want[96], name[160];
+	char tag[48], want[96], name[160], *dash;
 	bool image = false, sums = false;
 	long long sums_size;
 	long part[4];
@@ -144,7 +144,10 @@ bool update_parse(const char *json, size_t len, const char *device,
 	if (!device_ok(device)) { say(why, whyn, "no device name"); return false; }
 	if (!json || !len) { say(why, whyn, "an empty reply"); return false; }
 	root = js_root(json, len);
-	if (!member_str(root, "tag_name", tag, sizeof tag) || tag[0] != 'v' ||
+	/* v2.3.1, or v2.3.1-rk3566: this device's name and no other */
+	if (!member_str(root, "tag_name", tag, sizeof tag)) tag[0] = '\0';
+	if ((dash = strchr(tag, '-')) && !strcmp(dash + 1, device)) *dash = '\0';
+	if (tag[0] != 'v' ||
 	    !version_parts(tag + 1, part, &parts)) {
 		say(why, whyn, "no release version in the reply");
 		return false;

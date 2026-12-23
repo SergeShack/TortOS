@@ -13,7 +13,8 @@
  * The answer comes from GitHub's API for the latest release, which names
  * every file with its size and SHA-256. This device's image is
  * TortOS-v<version>-<device>.img.xz, as the release build names it and the
- * updater insists on. SHA256SUMS is taken too, so the download can be checked
+ * updater insists on. The release's tag is v<version>, or v<version>-<device>
+ * where a device's releases are its own. SHA256SUMS is taken too, so the download can be checked
  * against two sources.
  *
  * Nothing here draws or knows which device it runs on: the device's name
@@ -27,7 +28,12 @@
 #ifdef UPDATE_FEED
 #define UPDATE_FEED_IS_DEV 1
 #else
-#define UPDATE_FEED "https://api.github.com/repos/ericreinsmidt/TortOS/releases/latest"
+/* The repository whose releases carry this device's image: a device whose
+ * releases come from elsewhere names it at build time (mk/cross.mk). */
+#ifndef UPDATE_REPO
+#define UPDATE_REPO "ericreinsmidt/TortOS"
+#endif
+#define UPDATE_FEED "https://api.github.com/repos/" UPDATE_REPO "/releases/latest"
 #define UPDATE_FEED_IS_DEV 0
 #endif
 
@@ -46,7 +52,8 @@
 #define UPDATE_CHECK_EVERY_S (24 * 60 * 60)
 
 typedef struct {
-	char      version[24];    /* "2.2.0": the release's tag, less its v; up to 23 by the rule */
+	char      version[24];    /* "2.2.0": the release's tag, less its v and any
+	                           * device; up to 23 by the rule */
 	char      file[96];       /* TortOS-v2.2.0-brick.img.xz */
 	char      url[512];       /* where to download it */
 	long long size;           /* its size in bytes */
@@ -62,8 +69,8 @@ typedef enum {
 } update_state;
 
 /* Read a reply from UPDATE_FEED. True, with *out filled, when it is a release
- * (not a prerelease) whose tag is a version and which carries this device's
- * image and SHA256SUMS, each with a size, a download address and a
+ * (not a prerelease) whose tag is a version, alone or with this device's name
+ * after it, and which carries this device's image and SHA256SUMS, each with a size, a download address and a
  * well-formed SHA-256. False otherwise, with the reason in why. Says nothing
  * about whether the release is newer. */
 bool update_parse(const char *json, size_t len, const char *device,

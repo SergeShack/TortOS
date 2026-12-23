@@ -119,7 +119,9 @@ An update needs the charger or more than 10% battery, and room on the card for
 the download; the device says which is missing. If the writing stops partway,
 the device says so and waits for the power button. The updater only ever
 writes the system, never the part of the card with your games, so the
-installer's **Update** puts the system back with everything else kept.
+installer's **Update** puts the system back with everything else kept. The
+RG353VS and RG ARC-D have no installer: turned on again, they finish the
+writing themselves.
 
 ## Controls and menus
 

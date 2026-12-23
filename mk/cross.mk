@@ -18,6 +18,10 @@ CFLAGS := -DTORTOS_VERSION='"$(VERSION)"' -O2 -mcpu=$(CPU) -Wall -Wextra -Wno-un
 # No undefined symbols allowed, in this code or in the libraries it links:
 # SYSROOT has SDL and everything SDL needs, so the link checks that TortOS uses
 # no function the system's libraries lack, and that those libraries resolve.
+# The RG353VS's and RG ARC-D's releases are the port's own (src/update.h)
+CFLAGS += $(if $(filter rk3566,$(DEVICE)),-DUPDATE_REPO='"SergeShack/TortOS"')
+# A development build's own release feed, to try an update from a computer
+CFLAGS += $(if $(UPDATE_FEED),-DUPDATE_FEED='"$(UPDATE_FEED)"')
 LDFLAGS := -L$(SYSROOT)/usr/lib -Wl,-rpath-link,$(SYSROOT)/usr/lib
 LDLIBS := -lSDL2 -lSDL2_image -lSDL2_ttf -lsqlite3 -lz -lasound -lm
 
@@ -85,9 +89,7 @@ $(BUILD)/muse: $(MUSE_SRC) $(wildcard src/muse/*.h) src/epub.h
 XZ_DIR ?= vendor/xz-embedded
 UPDATE_SRC := $(wildcard tools/tortos-update/*.c)
 XZ_SRC := $(addprefix $(XZ_DIR)/,xz_crc32.c xz_crc64.c xz_dec_stream.c xz_dec_lzma2.c)
-# None for rk3566 (src/device/rk3566.c, plat_update_handoff): undefined there,
-# which the source refuses to build
-UPDATE_DEVICE := $(if $(filter brick,$(DEVICE)),UPDATE_BRICK,$(if $(filter pixel2,$(DEVICE)),UPDATE_PIXEL2,UPDATE_NONE))
+UPDATE_DEVICE := $(if $(filter brick,$(DEVICE)),UPDATE_BRICK,$(if $(filter rk3566,$(DEVICE)),UPDATE_RK3566,UPDATE_PIXEL2))
 $(BUILD)/tortos-update: $(UPDATE_SRC) $(wildcard tools/tortos-update/*.h) $(XZ_SRC)
 	mkdir -p $(BUILD)
 	$(CC) -O2 -mcpu=$(CPU) -Wall -Wextra -std=gnu11 -D_GNU_SOURCE -static \

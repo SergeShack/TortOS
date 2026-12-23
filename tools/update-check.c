@@ -373,6 +373,17 @@ int main(void)
 	mbr(card, PIXEL, 2);
 	CHECK(run(PIXEL_LEN, PIXEL_SKIP), "a card never booted (no games partition) updates too");
 
+	/* The RG353VS and RG ARC-D have the Pixel 2's layout, and in sectors 1 to
+	 * 33 a GPT for the RG ARC-D's own boot ROM, which the MBR says nothing
+	 * of: the MBR is the table */
+	printf("the RG353VS and RG ARC-D\n");
+	mbr(card, PIXEL_CARD, 3);
+	memcpy(image + UP_SECTOR, "EFI PART", 8);
+	memcpy(card + UP_SECTOR, "EFI PART", 8);
+	CHECK(up_read_table(card, UP_HEAD, &t) && !t.gpt, "their table reads as an MBR");
+	CHECK(run(PIXEL_LEN, PIXEL_SKIP), "their card updates (%s)", why);
+	CHECK(plan.loader.from == PIXEL_SKIP, "and the GPT and the updater's mark, before 32 KiB, stay");
+
 	printf("the Brick\n");
 	gpt(image, BRICK, 3);
 	gpt(card, BRICK_CARD, 4);

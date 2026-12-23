@@ -32,6 +32,16 @@
  *   - Failed after writing began: the card needs TortOS Installer's Update,
  *     which keeps games and saves. The device powers off, as starting it
  *     again would only find a system half written.
+ *
+ * The RG353VS and RG ARC-D have no TortOS Installer to put a half-written
+ * card right, so there a stopped update is finished by the device. A mark goes
+ * in a sector of the card nothing else uses before the first byte is written,
+ * and comes off once all of it has read back. U-Boot looks for it (plastron's
+ * board/rk3566/boot.cmd), and while it is there starts the kernel with the
+ * boot partition for its root and the copy of this program there for init.
+ * The root is written first and the boot partition after it, so what that
+ * start needs is whole for all but the last moments. The request and the
+ * image are still on the card, and only what is not yet right is written.
  */
 #include <dirent.h>
 #include <errno.h>
@@ -44,6 +54,7 @@
 #include <sys/reboot.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
+#include <sys/sysmacros.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -54,21 +65,50 @@
 #include "write.h"
 
 #define SELF "/usr/sbin/tortos-update"
-#define CARD "/dev/mmcblk0"
+#define TMPFS_SELF "/tmp/tortos-update"
+/* The copy on the boot partition, when that is the root (UPDATE_RK3566): in
+ * tmp, which has to be there for the tmpfs to go on */
+#define BOOT_SELF "/tmp/tortos-update"
 
 /* Where each device's boot ROM looks for the boot loader, as the installer
  * has it, and where the first boot put the games partition */
 #if defined(UPDATE_BRICK)
 #define DEVICE "brick"
 #define SKIP (128 * 1024)
-#define GAMES CARD "p4"
+#define GAMES 4
 #elif defined(UPDATE_PIXEL2)
 #define DEVICE "pixel2"
 #define SKIP (32 * 1024)
-#define GAMES CARD "p3"
+#define GAMES 3
+#elif defined(UPDATE_RK3566)
+#define DEVICE "rk3566"
+#define SKIP (32 * 1024)
+#define GAMES 3
+/* The mark of an update under way: between the GPT the RG ARC-D reads, which
+ * ends with sector 33, and the boot loader at sector 64. boot.cmd reads the
+ * same sector for the same four letters */
+#define MARK_AT (40 * 512)
+#define MARK "TUPD"
 #else
-#error "build with -DUPDATE_BRICK or -DUPDATE_PIXEL2"
+#error "build with -DUPDATE_BRICK, -DUPDATE_PIXEL2 or -DUPDATE_RK3566"
 #endif
+
+/* The card: a fixed name where it is the only one. On the RK3566 it is the
+ * one the system was running from (find_card), as mmcblk0 is the card on an
+ * RG353VS and the internal storage on an RG ARC-D */
+static char card_path[32] = "/dev/mmcblk0";
+
+/* Its partition n's name */
+static const char *part_path(int n)
+{
+	static char path[48];
+
+	snprintf(path, sizeof path, "%sp%d", card_path, n);
+	return path;
+}
+
+/* Started by U-Boot to finish an update that was cut short */
+static bool resuming;
 
 #define DIR_ "/games/.update"
 #define REQUEST DIR_ "/request"
@@ -114,6 +154,17 @@ static void note(const char *format, ...)
 	}
 }
 
+/* What the failed screen is for */
+static void failed_and_off(void)
+{
+	screen_open();
+	screen_failed();
+	screen_wait_power(600);
+	reboot(RB_POWER_OFF);
+	for (;;)
+		pause();
+}
+
 /* The outcome for TortOS, one line, then off the card and the restart or the
  * power off. Never returns. */
 static void finish(const char *result, int how)
@@ -135,39 +186,36 @@ static void finish(const char *result, int how)
 	 * half-written system, so the screen says what happened and why the
 	 * device is going off, and waits for the power button to be pressed,
 	 * up to ten minutes */
-	if (how == RB_POWER_OFF) {
-		screen_failed();
-		screen_wait_power(600);
-	}
+	if (how == RB_POWER_OFF)
+		failed_and_off();
 	reboot(how);
 	for (;;)
 		pause();
 }
 
 /* Before the games partition is mounted there is nowhere to say anything;
- * the restart leaves the old system as it was */
+ * the restart leaves the old system as it was. Finishing an update there is no
+ * old system, and a restart would only come back here */
 static void give_up(const char *what)
 {
 	note("%s: %s", what, strerror(errno));
 	sync();
+	if (resuming)
+		failed_and_off();
 	reboot(RB_AUTOBOOT);
 	for (;;)
 		pause();
 }
 
-static int copy_file(const char *from, const char *to)
+static int copy_file(int in, const char *to)
 {
 	char buffer[65536];
 	ssize_t n;
-	int in = open(from, O_RDONLY), out;
+	int out;
 
-	if (in < 0)
-		return -1;
 	out = open(to, O_WRONLY | O_CREAT | O_TRUNC, 0755);
-	if (out < 0) {
-		close(in);
+	if (out < 0)
 		return -1;
-	}
 	while ((n = read(in, buffer, sizeof buffer)) > 0)
 		if (write(out, buffer, n) != n) {
 			n = -1;
@@ -181,16 +229,29 @@ static int copy_file(const char *from, const char *to)
 /* From the root: a tmpfs, this program copied into it, the copy run */
 static void off_the_root(void)
 {
-	char start[32];
+	char start[32], from[32];
+	struct stat root;
+	int self;
 
+	/* The disk the root is on, while it still is: find_card's */
+	if (stat("/", &root) != 0)
+		give_up("looking at the root");
+	snprintf(from, sizeof from, "%u:%u", major(root.st_dev), minor(root.st_dev));
+	/* Opened before the tmpfs goes over /tmp, where the boot partition has it,
+	 * and where a system from before the updater can be handed one */
+	self = open(SELF, O_RDONLY);
+	if (self < 0)
+		self = open(BOOT_SELF, O_RDONLY);
+	if (self < 0)
+		give_up("opening the updater");
 	/* Our own mounts stay ours: pivot_root refuses a shared root */
 	mount(NULL, "/", NULL, MS_REC | MS_PRIVATE, NULL);
 	if (mount("tmpfs", "/tmp", "tmpfs", 0, "mode=0755,size=16m") != 0)
 		give_up("mounting a tmpfs");
-	if (copy_file(SELF, "/tmp/tortos-update") != 0)
+	if (copy_file(self, TMPFS_SELF) != 0)
 		give_up("copying the updater into the tmpfs");
 	snprintf(start, sizeof start, "%.9f", started);
-	execl("/tmp/tortos-update", "tortos-update", "2", start, (char *)NULL);
+	execl(TMPFS_SELF, "tortos-update", "2", start, from, resuming ? "resume" : "", (char *)NULL);
 	give_up("running the copy");
 }
 
@@ -216,6 +277,67 @@ static void into_the_tmpfs(void)
 	if (umount2("/old", MNT_DETACH) != 0)
 		give_up("detaching the old root");
 }
+
+#ifdef UPDATE_RK3566
+/* card_path, from the root's device number as "179:2": the disk it is a
+ * partition of, and only an SD card. An RG ARC-D's internal storage says MMC,
+ * and is never written. False with the reason in `why`. */
+static bool find_card(const char *from, char *why, size_t whyn)
+{
+	char link[64], real[256], type[16] = "", *part, *disk;
+	ssize_t n;
+	int fd;
+
+	snprintf(link, sizeof link, "/sys/dev/block/%s", from);
+	n = readlink(link, real, sizeof real - 1);
+	if (n <= 0) {
+		snprintf(why, whyn, "no device %s for the root", from);
+		return false;
+	}
+	/* ../../devices/.../block/mmcblk1/mmcblk1p2 */
+	real[n] = 0;
+	part = strrchr(real, '/');
+	if (!part)
+		goto odd;
+	*part++ = 0;
+	disk = strrchr(real, '/');
+	if (!disk || strncmp(++disk, "mmcblk", 6) != 0 || strlen(disk) > 8 ||
+	    strncmp(part, disk, strlen(disk)) != 0 ||
+	    strcmp(part + strlen(disk), resuming ? "p1" : "p2") != 0)
+		goto odd;
+	snprintf(link, sizeof link, "/sys/block/%s/device/type", disk);
+	fd = open(link, O_RDONLY);
+	if (fd >= 0) {
+		n = read(fd, type, sizeof type - 1);
+		type[n > 0 ? n : 0] = 0;
+		type[strcspn(type, "\n")] = 0;
+		close(fd);
+	}
+	if (strcmp(type, "SD") != 0) {
+		snprintf(why, whyn, "%s isn't an SD card but \"%s\"", disk, type);
+		return false;
+	}
+	snprintf(card_path, sizeof card_path, "/dev/%s", disk);
+	return true;
+odd:
+	snprintf(why, whyn, "the root isn't on a card's system partition");
+	return false;
+}
+
+/* The mark on, or off, and on the card before anything after it is */
+static bool mark(int card, bool on, char *why, size_t whyn)
+{
+	char sector[512] = "";
+
+	if (on)
+		memcpy(sector, MARK, strlen(MARK));
+	if (pwrite(card, sector, sizeof sector, MARK_AT) != sizeof sector || fsync(card) != 0) {
+		snprintf(why, whyn, "marking the card: %s", strerror(errno));
+		return false;
+	}
+	return true;
+}
+#endif
 
 typedef struct {
 	char file[128], version[32], device[32], sha256[65];
@@ -329,7 +451,7 @@ static void progress(void *ctx, int phase, uint64_t done, uint64_t total)
 	note("%s %d%%", phase == UP_WRITING ? "writing" : "checking", tenth * 10);
 }
 
-static void update(void)
+static void update(const char *from)
 {
 	static uint8_t image_head[UP_HEAD], card_head[UP_HEAD], super[UP_SUPER];
 	char why[256], path[300], result[400];
@@ -341,8 +463,16 @@ static void update(void)
 	up_plan plan;
 	request r;
 
+#ifdef UPDATE_RK3566
+	if (!find_card(from, why, sizeof why)) {
+		errno = ENODEV;
+		give_up(why);
+	}
+#else
+	(void)from;
+#endif
 	/* The log from here on, with what came before it */
-	if (mount(GAMES, "/games", "exfat", 0, NULL) != 0)
+	if (mount(part_path(GAMES), "/games", "exfat", 0, NULL) != 0)
 		give_up("mounting the games partition");
 	mkdir(DIR_, 0755);
 	log_fd = open(LOG, O_WRONLY | O_CREAT | O_APPEND, 0644);
@@ -357,6 +487,9 @@ static void update(void)
 	snprintf(writing_version, sizeof writing_version, "%s", r.version);
 	/* On screen from here: Writing at 0% covers the image's check and the
 	 * plan, a few seconds, so the screen never sits on whatever TortOS left */
+	/* Straight after the kernel, the panel's driver may still be on its way */
+	for (int i = 0; resuming && i < 30 && access("/dev/fb0", F_OK) != 0; i++)
+		usleep(100000);
 	note(screen_open() ? "on screen" : "no screen to draw on; carrying on without it");
 	screen_progress(writing_version, 0, 0);
 	snprintf(path, sizeof path, DIR_ "/%s", r.file);
@@ -375,13 +508,13 @@ static void update(void)
 	}
 
 	/* Held to the end: nothing can mount them while the update runs */
-	boot = up_claim(CARD "p1", why, sizeof why);
+	boot = up_claim(part_path(1), why, sizeof why);
 	if (boot < 0)
 		goto untouched;
-	root = up_claim(CARD "p2", why, sizeof why);
+	root = up_claim(part_path(2), why, sizeof why);
 	if (root < 0)
 		goto untouched;
-	card = up_open_card(CARD, why, sizeof why);
+	card = up_open_card(card_path, why, sizeof why);
 	if (card < 0)
 		goto untouched;
 	note("the boot and root partitions are ours alone");
@@ -400,16 +533,35 @@ static void update(void)
 	     (unsigned long long)plan.boot.from, (unsigned long long)plan.boot.to,
 	     (unsigned long long)plan.root.from, (unsigned long long)plan.root.to);
 
+#ifdef UPDATE_RK3566
+	if (!mark(card, true, why, sizeof why)) {
+		mark(card, false, why, sizeof why);
+		snprintf(why, sizeof why, "the card can't be marked");
+		goto untouched;
+	}
+#endif
 	source = xz_image_source(image);
 	if (!up_write(card, &source, &plan, progress, last, &written)) {
 		snprintf(why, sizeof why, "%s", written.why);
+#ifdef UPDATE_RK3566
+		if (!written.touched && !resuming) {
+			char unmarked[128];
+
+			if (!mark(card, false, unmarked, sizeof unmarked))
+				note("%s", unmarked);
+		}
+#endif
 		if (!written.touched)
 			goto untouched;
-		snprintf(result, sizeof result,
-			 "FAILED after writing: %s. Use TortOS Installer's Update; games and saves are safe.",
-			 why);
+		snprintf(result, sizeof result, "FAILED after writing: %s. " SCREEN_AFTER_FAILURE, why);
 		finish(result, RB_POWER_OFF);
 	}
+#ifdef UPDATE_RK3566
+	/* Whole and read back: the next start is the new system's. A mark that
+	 * won't come off only has the check above made again */
+	if (!mark(card, false, why, sizeof why))
+		note("%s", why);
+#endif
 	close(card);
 	close(root);
 	close(boot);
@@ -428,6 +580,12 @@ static void update(void)
 	finish(result, RB_AUTOBOOT);
 
 untouched:
+	/* Finishing an update, nothing written now doesn't mean a whole system:
+	 * the request stays, and so does the mark, for the next start to try */
+	if (resuming) {
+		snprintf(result, sizeof result, "FAILED after writing: %s. " SCREEN_AFTER_FAILURE, why);
+		finish(result, RB_POWER_OFF);
+	}
 	unlink(REQUEST);
 	snprintf(result, sizeof result, "not updated, nothing written: %s", why);
 	finish(result, RB_AUTOBOOT);
@@ -435,17 +593,23 @@ untouched:
 
 int main(int argc, char **argv)
 {
-	if (argc >= 3 && strcmp(argv[1], "2") == 0) {
+	if (argc >= 5 && strcmp(argv[1], "2") == 0) {
 		started = strtod(argv[2], NULL);
+		resuming = strcmp(argv[4], "resume") == 0;
 		into_the_tmpfs();
-		note("tortos-update for the %s, off the root", DEVICE);
-		update();
+		note("tortos-update for the %s, off the root%s", DEVICE,
+		     resuming ? ", finishing an update that was cut short" : "");
+		update(argv[3]);
 	}
 	started = now();
 	if (getpid() != 1) {
 		fprintf(stderr, "tortos-update runs as init's restart action, never by hand\n");
 		return 1;
 	}
+#ifdef UPDATE_RK3566
+	/* The kernel's image at the root: this is the boot partition */
+	resuming = access("/Image", F_OK) == 0;
+#endif
 	off_the_root();
 	return 0;
 }

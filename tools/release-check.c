@@ -90,6 +90,15 @@ static void check_parse(void)
 	CHECK(!strcmp(r.version, "2.2.0") && !strcmp(r.file, "TortOS-v2.2.0-brick.img.xz"),
 	      "later: %s %s", r.version, r.file);
 
+	/* A device whose releases are its own: its name follows the version in
+	 * the tag, and no other device's may */
+	CHECK(parse("rk3566-v2.3.1.json", "rk3566", &r, why), "2.3.1 for the RG353VS and RG ARC-D: %s", why);
+	CHECK(!strcmp(r.version, "2.3.1") && !strcmp(r.file, "TortOS-v2.3.1-rk3566.img.xz") &&
+	      r.size == 42635032, "read as %s %s %lld", r.version, r.file, r.size);
+	CHECK(strstr(r.url, "/v2.3.1-rk3566/TortOS-v2.3.1-rk3566.img.xz") != NULL, "url %s", r.url);
+	CHECK(!parse("rk3566-v2.3.1.json", "brick", &r, why) && strstr(why, "no release version"),
+	      "another device's release was read: %s", why);
+
 	CHECK(!parse("v2.1.1.json", "anvil", &r, why) && strstr(why, "TortOS-v2.1.1-anvil.img.xz"),
 	      "a device the release doesn't have: %s", why);
 	CHECK(!parse("v2.1.1.json", "", &r, why), "no device name");

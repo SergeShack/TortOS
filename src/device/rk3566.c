@@ -1084,9 +1084,15 @@ bool plat_bt_soft_volume(void) { return true; }
 
 const char *plat_device_name(void) { return "rk3566"; }
 
-/* No updater yet: it writes to /dev/mmcblk0, which on an RG ARC-D is the
- * internal storage. */
-bool plat_update_handoff(void) { return false; }
+/* As on the Pixel 2: busybox init runs its ::shutdown: lines on SIGQUIT and
+ * then execs the ::restart: one, plastron's /usr/sbin/tortos-update. Only
+ * where that is on the root: 2.3.1 and before have no such line to run. */
+bool plat_update_handoff(void)
+{
+	if (access("/usr/sbin/tortos-update", X_OK) != 0) return false;
+	sync();
+	return kill(1, SIGQUIT) == 0;
+}
 
 /* FUNCTION with volume up or down (key_event). */
 bool plat_brightness_on_volume(void) { return true; }
