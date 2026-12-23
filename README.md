@@ -95,6 +95,8 @@ https://github.com/user-attachments/assets/09b52bf2-bdb6-4a93-8613-27059d825ebf
 
 Write `TortOS-v<version>-rk3566.img.xz` to a card with any program that writes disk images, such as Rufus or balenaEtcher. It erases the whole card. The first start makes a partition called `TORTOS` over the rest of it, where the games go.
 
+The versions of these images are the port's own and don't follow TortOS's: the same number doesn't mean the same features, and what a new TortOS brings is taken over only where it suits a games console.
+
 - **RG ARC-D:** the card goes in TF1, and the power button starts it. Android stays as it is, and starts when the card is out.
 - **RG353VS:** the card goes in TF1. For Down To The Wire, the cable goes in the port marked DC.
 - **Buttons:** the function button is MENU. On the RG ARC-D, C and Z are R1 and L1.
