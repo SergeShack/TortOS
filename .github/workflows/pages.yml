@@ -1,5 +1,5 @@
 # Puts the latest release's images and SHA256SUMS on GitHub Pages, at
-# https://ericreinsmidt.github.io/TortOS/, where Down To The Wire's page
+# https://sergeshack.github.io/TortikOS/, where Down To The Wire's page
 # downloads an update (src/update.h, UPDATE_FILES). A web page can't read a
 # release download itself, as GitHub sends no CORS header with one; Pages
 # does. Nothing is committed: each run replaces the whole site with one
@@ -7,8 +7,8 @@
 # image against the SHA-256 GitHub's API gives, never against this copy.
 #
 # Set up once, on GitHub:
-#   gh api -X POST repos/ericreinsmidt/TortOS/pages -f build_type=workflow
-#   gh api -X POST repos/ericreinsmidt/TortOS/environments/github-pages/deployment-branch-policies -f name='v*' -f type=tag
+#   gh api -X POST repos/SergeShack/TortikOS/pages -f build_type=workflow
+#   gh api -X POST repos/SergeShack/TortikOS/environments/github-pages/deployment-branch-policies -f name='v*' -f type=tag
 # The second lets a release's tag deploy: by default only the main branch may.
 name: Release files to Pages
 
@@ -43,7 +43,7 @@ jobs:
         run: |
           mkdir site
           gh release download $TAG --repo "$GITHUB_REPOSITORY" --dir site \
-            --pattern 'TortOS-v*.img.xz' --pattern SHA256SUMS
+            --pattern 'TortikOS-v*.img.xz' --pattern SHA256SUMS
           ls -l site
       - name: Check them against SHA256SUMS
         working-directory: site
