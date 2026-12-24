@@ -8,7 +8,7 @@
 #   DEVICE=brick TORTOS_ELF=... MUSE_ELF=... DIATOM_ELF=... VENDOR_DIR=... \
 #       BTPLAYER_ELF=... OUT=... mk/payload.sh
 #
-# CORES_DIR for a device with cores of its own (config/systems-<device>.cfg).
+# CORES_DIR, one or more, for a device with cores of its own (config/systems-<device>.cfg).
 #
 # BTPLAYER_ELF only for a device with Bluetooth: tools/btplayer.c, which
 # plastron's /etc/init.d/bluetooth runs from the card.
@@ -64,7 +64,7 @@ cp "$VENDOR_DIR/cores/"*.so "$P/cores/"
 # And a device's own, whose cores are built for it alone (CORES_DIR)
 if [ -f "$ROOT/config/systems-$DEVICE.cfg" ]; then
 	grep '^sys|' "$ROOT/config/systems-$DEVICE.cfg" >> "$P/systems.cfg"
-	if [ -n "${CORES_DIR:-}" ]; then cp "$CORES_DIR/"*_libretro.so "$P/cores/"; fi
+	for d in ${CORES_DIR:-}; do cp "$d/"*_libretro.so "$P/cores/"; done
 fi
 cp -R "$ROOT/res/cards/." "$P/cards/"     # the classic/ and fancy/ sets
 cp "$ROOT/res/fonts/menu.ttf" "$P/"       # the UI face, and the in-game menu's

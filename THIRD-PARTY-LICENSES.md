@@ -42,6 +42,7 @@ one it was rebuilt from identically.
 | `snes9x2010_libretro.so` | SNES | **Non-commercial** | https://github.com/libretro/snes9x2010 at 7db129b |
 | `genesis_plus_gx_libretro.so` | Genesis, Master System, Game Gear | **Non-commercial** | https://github.com/libretro/Genesis-Plus-GX at b7e79b3 |
 | `yabanjin_libretro.so` | Saturn, on the RG353VS and RG ARC-D only | GPL-2.0-or-later, with parts under licenses of their own (its `THIRD-PARTY-NOTICES.txt`) | https://github.com/PitiBatou/yabanjin at 07c4982, built by plastron (`package/yabanjin`), not from scutes |
+| `pcsx_rearmed_libretro.so` | PlayStation, on the RG353VS and RG ARC-D only | GPL-2.0-or-later | https://github.com/libretro/pcsx_rearmed at e18c574, built by plastron (`package/pcsx-rearmed`), not from scutes |
 
 **Snes9x 2010 and Genesis Plus GX carry a non-commercial restriction.** They are not open source
 under either the OSI or FSF definition and they forbid commercial
