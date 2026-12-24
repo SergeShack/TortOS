@@ -1,20 +1,11 @@
 #!/usr/bin/env python3
-"""Prove src/main.c's copy of the mark still matches tools/markdef.py.
+"""Prove src/main.c's numbers for the mark and its accent are the tools'.
 
-markdef.py is the definition and the generators import it, but draw_shell() in
-src/main.c cannot: it is C. So the shutdown animation carries a hand-kept copy
-of the same six ring cells, the head, the center and the color the center dims
-to, and its comment says "change one, change both".
-
-That instruction is the whole safeguard, and an instruction in a comment is
-worth about as much as the reader's memory on the day. The colors had already
-drifted once in a way nobody noticed: the mark carried its own blue while the
-launcher's chrome carried a cyan, and comments in both files claimed the two
-were the same color for as long as they were not. Unifying them on 2026-08-28
-is what turned the claim into something checkable, so it is checked here.
-
-Also compares MENU_ACCENT, since it is now the same accent as the mark's
-center rather than merely a neighbor of it.
+tools/turtlecake.py defines the mark and tools/markdef.py the colors, and
+src/main.c, being C, can import neither: it hand-keeps the size of the mark's
+box, the middle of the shell and how each part goes into it (mark_part), and
+MENU_ACCENT, which is markdef.CYAN. An instruction in a comment to change both
+is worth about as much as the reader's memory on the day, so it is checked.
 
 Exits non-zero and prints what drifted. No output when everything agrees.
 """
@@ -24,52 +15,29 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
-import markdef as m  # noqa: E402
-
-MAIN = os.path.join(ROOT, "src", "main.c")
+import markdef as m      # noqa: E402
+import turtlecake as t   # noqa: E402
 
 
 def main():
-    src = open(MAIN).read()
-    try:
-        body = src[src.index("static void draw_shell"):]
-        body = body[:body.index("\n}\n")]
-    except ValueError:
-        print("checkmark: draw_shell() not found in src/main.c", file=sys.stderr)
-        return 1
-
-    ring = [tuple(int(x) for x in t) for t in re.findall(
-        r"\{\s*-?[\d.]+f,\s*-?[\d.]+f,\s*\{\s*(\d+),\s*(\d+),\s*(\d+)\s*\}\s*\}", body)]
-    # col.r/g/b assignments in source order: head, center, then the dim over it
-    assigns = [tuple(int(x) for x in t) for t in re.findall(
-        r"col\.r\s*=\s*(\d+);\s*col\.g\s*=\s*(\d+);\s*col\.b\s*=\s*(\d+)", body)]
-
+    src = open(os.path.join(ROOT, "src", "main.c"), encoding="utf-8").read()
+    x0, y0, x1, y1 = t.BOX
+    want = {"MARK_W": x1 - x0, "MARK_H": y1 - y0, "MARK_CX": t.CX - x0}
     bad = []
-    want_ring = [c for _, _, c in m.CELLS]
-    if ring != want_ring:
-        bad.append(("ring cells", ring, want_ring))
-
-    if len(assigns) < 3:
-        bad.append(("head/center/dim", assigns, "three col.r/g/b assignments"))
-    else:
-        for name, got, want in (("head", assigns[0], m.DKGREEN),
-                                ("center", assigns[1], m.CENTER),
-                                ("dim", assigns[2], m.DKGREEN)):
-            if got != want:
-                bad.append((name, got, want))
-
+    for name, w in want.items():
+        got = re.search(r"#define %s\s+(-?[\d.]+)f" % name, src)
+        if not got or float(got.group(1)) != w:
+            bad.append((name, got.group(1) if got else "not found", w))
+    table = re.search(r"mark_part\[\] = \{(.*?)\n\};", src, re.S)
+    got = [(n, (float(x), float(y))) for n, x, y in re.findall(
+        r'\{ "(\w+)", (-?[\d.]+)f, (-?[\d.]+)f \}', table.group(1) if table else "")]
+    if got != list(t.IN.items()):
+        bad.append(("mark_part", got, list(t.IN.items())))
     accent = re.search(r"#define MENU_ACCENT 0x([0-9A-Fa-f]{6})", src)
-    if not accent:
-        bad.append(("MENU_ACCENT", "not found", m.hexf(m.CYAN)))
-    elif accent.group(1).upper() != ("%02X%02X%02X" % m.CYAN):
-        bad.append(("MENU_ACCENT", "#" + accent.group(1).upper(), m.hexf(m.CYAN)))
-
-    for name, got, want in bad:
-        print(f"checkmark: {name} drifted\n"
-              f"    src/main.c      {got}\n"
-              f"    tools/markdef.py {want}", file=sys.stderr)
-    if bad:
-        print("checkmark: change one, change both.", file=sys.stderr)
+    if not accent or accent.group(1).upper() != "%02X%02X%02X" % m.CYAN:
+        bad.append(("MENU_ACCENT", accent.group(1) if accent else "not found", m.hexf(m.CYAN)))
+    for name, got, w in bad:
+        print(f"checkmark: {name} drifted: src/main.c {got}, tools {w}", file=sys.stderr)
     return 1 if bad else 0
 
 

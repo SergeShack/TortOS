@@ -68,6 +68,8 @@ if [ -f "$ROOT/config/systems-$DEVICE.cfg" ]; then
 fi
 cp -R "$ROOT/res/cards/." "$P/cards/"     # the classic/ and fancy/ sets
 cp "$ROOT/res/fonts/menu.ttf" "$P/"       # the UI face, and the in-game menu's
+mkdir -p "$P/mark"
+cp "$ROOT/res/mark/"*.png "$P/mark/"       # the turtle the shutdown animation draws
 cp "$ROOT/res/singles.png" "$P/"          # Muse's cover for Singles, the loose songs
 # Over The Hare's page. The launcher serves these off the card at P_WEB, so a
 # payload without them is a card whose transfer screen starts a server and then

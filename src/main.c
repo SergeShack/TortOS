@@ -2834,42 +2834,19 @@ static void restore_place(app *a)
 
 /* ---------- drawing ------------------------------------------------------- */
 
-/* One cell of the shell: a filled hexagon as a six-triangle fan, because
- * SDL_RenderGeometry is the only primitive here that antialiases nothing and
- * therefore looks identical to the boot animation's rasterizer. */
-static void draw_hex(SDL_Renderer *r, float cx, float cy, float rad, SDL_Color col)
-{
-	SDL_Vertex v[7];
-	int idx[18], i;
-	v[0].position.x = cx; v[0].position.y = cy;
-	for (i = 0; i < 6; i++) {
-		float a = (float)(M_PI / 6.0 + i * M_PI / 3.0);
-		v[i + 1].position.x = cx + rad * cosf(a);
-		v[i + 1].position.y = cy + rad * sinf(a);
-	}
-	for (i = 0; i < 7; i++) {
-		v[i].color = col;
-		v[i].tex_coord.x = v[i].tex_coord.y = 0;
-	}
-	for (i = 0; i < 6; i++) {
-		idx[i * 3 + 0] = 0;
-		idx[i * 3 + 1] = 1 + i;
-		idx[i * 3 + 2] = 1 + (i + 1) % 6;
-	}
-	SDL_RenderGeometry(r, NULL, v, 7, idx, 18);
-}
+/* The mark: a turtle whose shell is a layer cake, in four pictures from
+ * tools/genmark.py, back to front, each the size of the whole, and how far each
+ * goes for him to be all in his shell. The numbers are tools/turtlecake.py's
+ * (BOX, CX and IN), and tools/checkmark.py proves they agree. */
+#define MARK_W    313.0f
+#define MARK_H    226.0f
+#define MARK_CX   130.0f     /* the shell's middle, from the picture's left */
+static const struct { const char *name; float x, y; } mark_part[] = {
+	{ "head", -112.0f, 21.0f }, { "tail", 50.0f, 11.0f },
+	{ "legs", 0.0f, -3.0f }, { "shell", 0.0f, 21.0f },
+};
+#define MARK_PARTS 4
 
-/* The mark, drawn about its own center.
- *
- * `head` slides the dark cell back along the lattice: 1.0 is where it sits at
- * rest, 0.0 is home on the center. `dim` then fades that same dark over the
- * blue center cell, 0 to 1.
- *
- * The two are separate because at head = 0 the dark cell lands exactly on the
- * center and is drawn UNDER the blue, so on its own the head just disappears.
- * `dim` is what makes its arrival visible: the blue is the one lit thing in
- * either mark - the same color as the boot line and the menu chrome - so
- * covering it is the light going out, and the shell closes dark. */
 /* A heart, as a fan over the classic parametric curve:
  *
  *     x = 16 sin^3 t
@@ -2877,13 +2854,13 @@ static void draw_hex(SDL_Renderer *r, float cx, float cy, float rad, SDL_Color c
  *
  * Mirrors markdef.heart(), which is the definition - tools/genfavcard.py draws
  * the same shape into res/cards/FAVORITES.png, and the two are meant to match.
- * Change one, change both. Same standing arrangement as draw_shell and CELLS.
+ * Change one, change both.
  *
  * Fanned from a point BELOW the center rather than from the center itself. The
  * notch between the lobes is the one concave part of the shape, and a fan
  * apex level with it produces slivers that cross the notch and fill it in.
- * Dropping the apex puts every boundary point in view of it. Same primitive as
- * draw_hex for the same reason: SDL has no polygon fill.
+ * Dropping the apex puts every boundary point in view of it. A fan at all
+ * because SDL has no polygon fill.
  */
 #define HEART_N 48
 
@@ -2918,37 +2895,33 @@ static void draw_heart(SDL_Renderer *r, float cx, float cy, float rad,
 	SDL_RenderGeometry(r, NULL, v, HEART_N + 1, idx, HEART_N * 3);
 }
 
-static void draw_shell(SDL_Renderer *r, float cx, float cy, float rad,
-                       float head, float dim, Uint8 alpha)
+/* The middle of his shell at cx and of the picture at cy, w across all of him.
+ * `out` is 1.0 with him standing and 0.0 with head, tail and legs in the
+ * shell. `dim` then darkens him, 0 to 1: the light going out. */
+static void draw_mark(SDL_Renderer *r, float cx, float cy, float w,
+                      float out, float dim, Uint8 alpha)
 {
-	/* Mirrors tools/markdef.py, which is the definition. C cannot import it,
-	 * so this is the one hand-kept copy: change one, change both. The ring
-	 * alternates light, mid, light, mid, light, mid for three-fold symmetry. */
-	static const struct { float i, j; Uint8 c[3]; } cells[] = {
-		{ -0.5f, -1.0f, { 128, 176, 118 } }, {  0.5f, -1.0f, { 104, 138,  96 } },
-		{  1.0f,  0.0f, { 128, 176, 118 } }, {  0.5f,  1.0f, { 104, 138,  96 } },
-		{ -0.5f,  1.0f, { 128, 176, 118 } }, { -1.0f,  0.0f, { 104, 138,  96 } },
-	};
-	float dx = 1.7320508f * rad, dy = 1.5f * rad;
-	SDL_Color col;
-	int k;
+	static SDL_Texture *part[MARK_PARTS];
+	static bool tried;
+	const float k = w / MARK_W, in = 1.0f - out;
+	const Uint8 lit = (Uint8)(255 - 150 * (dim > 1.0f ? 1.0f : dim));
+	char path[256];
+	int i, tw, th;
 
-	/* Head first, so the shell cells draw over it as it withdraws. */
-	col.r = 61; col.g = 89; col.b = 67; col.a = alpha;
-	draw_hex(r, cx + 2.0f * dx * head, cy, rad * 0.95f, col);
-	for (k = 0; k < 6; k++) {
-		col.r = cells[k].c[0]; col.g = cells[k].c[1]; col.b = cells[k].c[2];
-		col.a = alpha;
-		draw_hex(r, cx + cells[k].i * dx, cy + cells[k].j * dy, rad * 0.95f, col);
+	for (i = 0; i < MARK_PARTS && !tried; i++) {
+		snprintf(path, sizeof path, "%s/mark/%s.png", P_ROOT, mark_part[i].name);
+		part[i] = load_image(r, path, &tw, &th, NULL);
 	}
-	/* markdef.CYAN, and the same value as MENU_ACCENT below. */
-	col.r = 61; col.g = 214; col.b = 255; col.a = alpha;
-	draw_hex(r, cx, cy, rad * 0.95f, col);
-	if (dim > 0.0f) {
-		SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
-		col.r = 61; col.g = 89; col.b = 67;
-		col.a = (Uint8)(alpha * (dim > 1.0f ? 1.0f : dim));
-		draw_hex(r, cx, cy, rad * 0.95f, col);
+	tried = true;
+	for (i = 0; i < MARK_PARTS; i++) {
+		SDL_FRect to = { cx + (mark_part[i].x * in - MARK_CX) * k,
+		                 cy + (mark_part[i].y * in - MARK_H / 2) * k, w, MARK_H * k };
+
+		if (!part[i]) continue;
+		SDL_SetTextureBlendMode(part[i], SDL_BLENDMODE_BLEND);
+		SDL_SetTextureAlphaMod(part[i], alpha);
+		SDL_SetTextureColorMod(part[i], lit, lit, lit);
+		SDL_RenderCopyF(r, part[i], NULL, &to);
 	}
 }
 
@@ -3983,7 +3956,7 @@ static void anim_launch(app *a, unsigned ms)
 }
 
 /* The send-off, and the inverse of the boot animation's gesture: there he
- * launches head-first out of frame, here he arrives and pulls the head in.
+ * launches head-first out of frame, here he arrives and pulls his head, tail and legs in.
  *
  * Timed against the shutdown rather than chosen. Measured 2026-08-28: 1.42 s
  * from the Power off press to adbd dying, of which the old 620 ms animation
@@ -3994,31 +3967,31 @@ static void anim_launch(app *a, unsigned ms)
  * (which is how it was until 2026-10-02). */
 static void anim_poweroff(app *a)
 {
-	const unsigned T_IN = 430, T_HEAD = 260, T_DIM = 210;
-	const unsigned ms = T_IN + T_HEAD + T_DIM;
+	const unsigned T_IN = 430, T_HIDE = 280, T_DIM = 190;
+	const unsigned ms = T_IN + T_HIDE + T_DIM;
 	const float cx = TORTOS_SCREEN_W / 2.0f, cy = TORTOS_SCREEN_H / 2.0f;
-	const float rad = 46.0f;
+	const float w = 380.0f;
 	unsigned t0 = plat_now_ms(), now;
 
 	while ((now = plat_now_ms()) - t0 < ms) {
 		unsigned t = now - t0;
-		float x = cx, head = 1.0f, dim = 0.0f;
+		float x = cx, out = 1.0f, dim = 0.0f;
 		if (t < T_IN) {
 			/* In from the left, decelerating onto the center. */
 			float k = (float)t / (float)T_IN;
 			float e = 1.0f - (1.0f - k) * (1.0f - k) * (1.0f - k);
 			x = -TORTOS_SCREEN_W * 0.35f + (cx + TORTOS_SCREEN_W * 0.35f) * e;
-		} else if (t < T_IN + T_HEAD) {
-			float k = (float)(t - T_IN) / (float)T_HEAD;
-			head = 1.0f - k * k;          /* accelerating in, like a flinch */
+		} else if (t < T_IN + T_HIDE) {
+			float k = (float)(t - T_IN) / (float)T_HIDE;
+			out = 1.0f - k * k;           /* accelerating in, like a flinch */
 		} else {
-			float k = (float)(t - T_IN - T_HEAD) / (float)T_DIM;
-			head = 0.0f;
+			float k = (float)(t - T_IN - T_HIDE) / (float)T_DIM;
+			out = 0.0f;
 			dim = 1.0f - (1.0f - k) * (1.0f - k) * (1.0f - k);
 		}
 		SDL_SetRenderDrawColor(a->r, 17, 19, 16, 255);
 		SDL_RenderClear(a->r);
-		draw_shell(a->r, x, cy, rad, head, dim, 255);
+		draw_mark(a->r, x, cy, w, out, dim, 255);
 		plat_present();
 		SDL_Delay(6);
 	}
@@ -4027,7 +4000,7 @@ static void anim_poweroff(app *a)
 	 * screen and stays there while the device powers down. */
 	SDL_SetRenderDrawColor(a->r, 17, 19, 16, 255);
 	SDL_RenderClear(a->r);
-	draw_shell(a->r, cx, cy, rad, 0.0f, 1.0f, 255);
+	draw_mark(a->r, cx, cy, w, 0.0f, 1.0f, 255);
 	plat_present();
 }
 
@@ -4055,8 +4028,8 @@ static void power_off(app *a)
 /* menu_row and the row kinds: src/menu.h. */
 
 #define MENU_RADIUS 20
-/* The system's one accent: this menu, the volume OSD, and the mark's center
- * cell in both animations. Hand-kept equal to markdef.CYAN and UI_CYAN_*. */
+/* The system's one accent: this menu, the volume OSD, and a layer of the
+ * mark's cake. Hand-kept equal to markdef.CYAN and UI_CYAN_*. */
 #define MENU_ACCENT 0x3DD6FFu
 
 /* The unit every menu measurement is in. Row height, padding and the gap
@@ -12331,7 +12304,7 @@ static void seq_card(app *a)
 	int line = ui_font_line(UI_F_MENU), pad = menu_pad();
 	int w = menu_std_width(a), n, i, done = 0;
 	SDL_Rect panel;
-	float rad;
+	float w_mark;
 
 	seq_decode(seq_next(), text, sizeof text);
 	n = wrap_text(f, text, w, lines, CHV_WRAP_LINES);
@@ -12341,9 +12314,8 @@ static void seq_card(app *a)
 	if (panel.h < TORTOS_SCREEN_H / 3) panel.h = TORTOS_SCREEN_H / 3;
 	panel.x = (TORTOS_SCREEN_W - panel.w) / 2;
 	panel.y = (TORTOS_SCREEN_H - panel.h) / 2;
-	/* The mark is five radii tall and about seven wide with its head. */
-	rad = panel.h * 0.75f / 5.0f;
-	if (rad > panel.w * 0.75f / 7.0f) rad = panel.w * 0.75f / 7.0f;
+	w_mark = panel.h * 0.75f * MARK_W / MARK_H;
+	if (w_mark > panel.w * 0.75f) w_mark = panel.w * 0.75f;
 
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);
@@ -12360,8 +12332,8 @@ static void seq_card(app *a)
 		ui_panel(a->r, &panel, MENU_RADIUS, MENU_ACCENT);
 		SDL_SetRenderDrawBlendMode(a->r, SDL_BLENDMODE_BLEND);
 		/* Centered on the whole mark, head included, not on its middle cell. */
-		draw_shell(a->r, panel.x + panel.w / 2 - 0.866f * rad,
-		           panel.y + panel.h / 2, rad, 1.0f, 0.0f, 30);
+		draw_mark(a->r, panel.x + panel.w / 2 + (MARK_CX / MARK_W - 0.5f) * w_mark,
+		          panel.y + panel.h / 2, w_mark, 1.0f, 0.0f, 30);
 		for (i = 0; i < n; i++)
 			ui_text(a->r, f, lines[i], panel.x + panel.w / 2,
 			        panel.y + (panel.h - n * line) / 2 + i * line, 0, UI_TEXT);

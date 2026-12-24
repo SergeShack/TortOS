@@ -4,16 +4,9 @@ Left to right: a hare's head, the speed lines the tortoise left behind, and
 the tortoise itself - up and ahead. The joke is the fable's ending rather than
 its premise, and it puts the three pieces in reading order.
 
-NOTHING HERE IS REDRAWN. The shell's cells, its head, its colors and the
-three speed lines are imported from markdef.py and genmark.py, which is where
-they were already defined and already exported to tortos_logo_ideas. The first
-version of this file hand-copied the cell table (and lost the tortoise's head
-doing it) and then invented the speed lines from scratch as thin rounded bars -
-they are thick parallelograms slanted seven degrees, and that was sitting in
-genmark.py the whole time.
-
-So: the only thing this module defines is the hare and where the three pieces
-sit relative to each other. Everything that already had a definition keeps it.
+The tortoise is tools/turtlecake.py's and the speed lines genmark.py's: the
+only thing this module defines is the hare and where the three pieces sit
+relative to each other.
 
 Regenerate with:
 
@@ -26,7 +19,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import genmark as G
-import markdef as M
+import turtlecake as T
 
 # The one color this mark adds, and it is not a new one: markdef retired
 # OFFWHT from the wordmark's "Tort" on 2026-08-28 for belonging to no part of
@@ -36,9 +29,10 @@ OFFWHT = (233, 236, 227)
 
 R = 10.0                       # hex radius here; genmark draws at G.R
 DX, DY = math.sqrt(3.0) * R, 1.5 * R
-SCALE = R / G.R                # genmark's units into these
+SCALE = R / 40.0               # genmark's units into these
 
-SX, SY = 5.5, -2.0             # the tortoise: right, and up
+SX, SY = 6.0, -2.1             # the tortoise's middle: right, and up
+SW = 92.0                      # and his width
 HX, HY = -2.0, 2.0             # the hare's head
 
 # A hex flower for the face. The seven-cell version is not a style choice: a
@@ -59,11 +53,13 @@ def hexpts(cx, cy, r):
 
 
 def cells():
-    """(points, color) for every hexagon: the hare, then the tortoise."""
+    """(points, color) for the hare's hexagons, then the tortoise's shapes."""
     out = [(hexpts(i * DX, j * DY, R * 0.94), OFFWHT) for i, j in HEAD + EARS]
-    for i, j, col in list(M.CELLS) + [M.HEAD]:
-        out.append((hexpts((SX + i) * DX, (SY + j) * DY, R * 0.94), col))
-    out.append((hexpts(SX * DX, SY * DY, R * 0.94), M.CENTER))
+    x0, y0, x1, y1 = T.BOX
+    k = SW / (x1 - x0)
+    for _, pts, col in T.shapes():
+        out.append(([(SX * DX + (x - (x0 + x1) / 2) * k, SY * DY + (y - (y0 + y1) / 2) * k)
+                     for x, y in pts], col))
     return out
 
 
@@ -86,9 +82,7 @@ def bars():
     w = (max(xs) - min(xs)) * SCALE
     h = (max(ys) - min(ys)) * SCALE
 
-    # (SX - 1), not SX: the shell's LEFT CELL is one step left of its center,
-    # and measuring the gap from the center put the bars a whole cell into it.
-    right = (SX - 1) * DX - 0.95 * R - 0.9 * R
+    right = SX * DX - SW / 2 - 0.4 * R
     left = 0.55 * R                           # clear of the hare's ear tip
     # Squeezed horizontally to fit the gap; the vertical keeps genmark's own
     # proportion, so the bars stay as thick relative to each other as they are
@@ -123,31 +117,17 @@ def svg(pad=2.0):
 
 # ---- the favicon ----------------------------------------------------------
 #
-# The tortoise with the head left off: six shell cells and the charge at the
-# center, which is a compact near-circular shape that still reads at 16px.
-# The full mark does not - the head puts two thirds of the ink on one side, so
-# scaled into a square favicon the shell shrinks to nothing.
-#
-# Imported from markdef/genmark like everything else here. CELLS without HEAD
-# is the whole difference; no cell is redrawn.
+# The whole tortoise, in a square.
 
-def icon_svg(pad=4.0):
-    cells = [(i * G._dxh, j * G._dyh, c) for (i, j, c) in M.CELLS]
-    shapes = [(G.hexpts(x, y, G.R * 0.95), c) for x, y, c in cells]
-    shapes.append((G.hexpts(0.0, 0.0, G.R * 0.95), M.CENTER))
-    xs = [x for pts, _ in shapes for x, _ in pts]
-    ys = [y for pts, _ in shapes for _, y in pts]
-    # Square, and centered on the ink rather than on the origin: a favicon is
-    # drawn into a square box whatever we say, so the box is chosen here where
-    # the padding can stay even.
-    cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
-    half = max(max(xs) - min(xs), max(ys) - min(ys)) / 2 + pad
+def icon_svg():
+    x0, y0, x1, y1 = T.BOX
+    half = (x1 - x0) / 2
     o = ['<svg viewBox="%.1f %.1f %.1f %.1f" xmlns="http://www.w3.org/2000/svg" '
-         'role="img" aria-label="TortOS">'
-         % (cx - half, cy - half, half * 2, half * 2)]
-    for pts, col in shapes:
+         'role="img" aria-label="TortikOS">'
+         % (x0, (y0 + y1) / 2 - half, half * 2, half * 2)]
+    for _, pts, col in T.shapes():
         o.append('<polygon points="%s" fill="#%02X%02X%02X"/>'
-                 % (" ".join("%.2f,%.2f" % p for p in pts), *col))
+                 % (" ".join("%.1f,%.1f" % p for p in pts), *col))
     o.append('</svg>')
     return "".join(o)
 

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Export the TortOS mark and wordmark as SVG and PNG.
+"""Export the TortikOS mark and wordmark as SVG and PNG.
 
     python3 tools/genmark.py [outdir]      default: tortos_logo_ideas/exports
 
-Cells and colors come from tools/markdef.py, the same module the boot
-animation imports, so the art cannot drift from what the device draws. The type
+The mark is tools/turtlecake.py's and the colors tools/markdef.py's, which the
+boot animation draws with too, so the art cannot drift from what the device
+draws. It also writes the pictures of his parts that the launcher's shutdown
+animation moves, res/mark. The type
 is converted to outlines rather than referenced by family name: the files render
 identically on a machine with no Josefin installed, and the paths can be pulled
 straight into a design app.
@@ -21,7 +23,8 @@ from fontTools.ttLib import TTFont
 from fontTools.pens.svgPathPen import SVGPathPen
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from markdef import BG, LTGRN, CYAN, MIDGRN, DKGREEN, CELLS, HEAD, CENTER, hexf
+import turtlecake
+from markdef import BG, LTGRN, CYAN, MIDGRN, DKGREEN, hexf
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONT = os.path.join(ROOT, "res", "fonts", "wordmark.ttf")
@@ -40,7 +43,7 @@ T_ADV, INK_R, CANVAS_W = 583.0, 594.6, 1200.0
 RAW = [(T_TOP + TH / 2, 400, 600, DKGREEN),
        (T_TOP + TH / 2 + PITCH, 250, 622, CYAN),
        (T_TOP + TH / 2 + PITCH * 2, 355, 600, MIDGRN)]
-R, PAD = 40.0, 24.0
+PAD = 24.0
 
 
 def barpts(x0, x1, yc):
@@ -57,16 +60,7 @@ LOCK = (min(min(p[0] for p in barpts(a, b, y)) for (y, a, b, _) in BARS) - PAD,
         T_TOP - PAD, WORD_X + INK_R + PAD, BASELINE + 6 + PAD)
 
 
-def hexpts(cx, cy, r):
-    return [(cx + r * math.cos(math.pi / 6 + i * math.pi / 3),
-             cy + r * math.sin(math.pi / 6 + i * math.pi / 3)) for i in range(6)]
-
-
-_dxh, _dyh = math.sqrt(3) * R, 1.5 * R
-MARK_CELLS = [(i * _dxh, j * _dyh, c) for (i, j, c) in list(CELLS) + [HEAD]]
-_mx = [p[0] for (x, y, _) in MARK_CELLS for p in hexpts(x, y, R * 0.95)]
-_my = [p[1] for (x, y, _) in MARK_CELLS for p in hexpts(x, y, R * 0.95)]
-MARK = (min(_mx) - 6, min(_my) - 6, max(_mx) + 6, max(_my) + 6)
+MARK = turtlecake.BOX
 
 _f = TTFont(FONT)
 _upm = _f["head"].unitsPerEm
@@ -111,9 +105,7 @@ def lockup_svg():
 
 
 def mark_svg():
-    f = [poly(hexpts(x, y, R * 0.95), hexf(c)) for (x, y, c) in MARK_CELLS]
-    f.append(poly(hexpts(0, 0, R * 0.95), hexf(CENTER)))
-    return "\n".join(f)
+    return "\n".join(poly(pts, hexf(c)) for _, pts, c in turtlecake.shapes())
 
 
 def png(kind, scale, dark):
@@ -135,9 +127,7 @@ def png(kind, scale, dark):
         d.text((bx + d.textlength("ortik", font=fo), by), "OS", font=fo,
                fill=CYAN + (255,), anchor="ls")
     else:
-        for (x, y, c) in MARK_CELLS:
-            d.polygon([T(*p) for p in hexpts(x, y, R * 0.95)], fill=c + (255,))
-        d.polygon([T(*p) for p in hexpts(0, 0, R * 0.95)], fill=CENTER + (255,))
+        turtlecake.draw(d, T, kind if kind in turtlecake.IN else None)
     return im.resize((int(w * scale), int(h * scale)), Image.LANCZOS)
 
 
@@ -165,6 +155,14 @@ def main():
     for kind, name in (("mark", "turtle.png"), ("lockup", "wordmark.png")):
         png(kind, 2, False).save(os.path.join(rd, name), dpi=(144, 144))
     print("  res/readme/turtle.png + wordmark.png")
+
+    # The shutdown animation's (src/main.c, draw_mark): each is the whole
+    # mark's box, so they are drawn one over the other
+    md = os.path.join(ROOT, "res", "mark")
+    os.makedirs(md, exist_ok=True)
+    for kind in turtlecake.IN:
+        png(kind, 2, False).save(os.path.join(md, kind + ".png"))
+    print("  res/mark/" + ".png, ".join(turtlecake.IN) + ".png")
 
 
 if __name__ == "__main__":
