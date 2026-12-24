@@ -5,6 +5,7 @@
 #include <stdio.h>
 
 #include "sys_menu.h"
+#include "name.h"
 
 void sys_menu_auto_off_label(int seconds, char *out, size_t n)
 {
@@ -234,7 +235,7 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	full[PM_UPDATE]       = (menu_row){ "System Update",
 	                                   u->update_value ? u->update_value : NEEDS_WIFI(net),
 	                                   true };
-	full[PM_ABOUT]        = (menu_row){ "About TortOS", NULL,   true  };
+	full[PM_ABOUT]        = (menu_row){ "About " OS_NAME, NULL,   true  };
 	{
 		pm_row ids[PM_ROWS];
 		int k, n = sys_menu_tortos_rows(u, ids);

@@ -1,16 +1,16 @@
 <p align="center">
-  <img src="res/readme/wordmark.png" alt="TortOS" height="72">
+  <img src="res/readme/wordmark.png" alt="TortikOS" height="72">
   &nbsp;&nbsp;&nbsp;&nbsp;
   <img src="res/readme/turtle.png" alt="" height="84">
 </p>
 
 <p align="center">
-  <b>A <ins>fast</ins>, focused custom firmware for the TrimUI Brick, Brick Hammer and GKD Pixel 2.</b><br>
-  Plays eleven classic consoles and your music, and gets out of your way.
+  <b>A <ins>fast</ins>, focused custom firmware for the Anbernic RG353VS and RG ARC-D.</b><br>
+  An unofficial port of <a href="https://github.com/ericreinsmidt/TortOS">TortOS</a> by Eric Reinsmidt, about games.
 </p>
 
 <p align="center">
-  <a href="#install">Install</a> &nbsp;·&nbsp;
+  <a href="#anbernic-rg353vs-and-rg-arc-d">Install</a> &nbsp;·&nbsp;
   <a href="#supported-systems">Systems</a> &nbsp;·&nbsp;
   <a href="#controls">Controls</a> &nbsp;·&nbsp;
   <a href="#faq">FAQ</a>
@@ -43,7 +43,24 @@ https://github.com/user-attachments/assets/09b52bf2-bdb6-4a93-8613-27059d825ebf
 
 </div>
 
-> **This fork also runs on the Anbernic RG353VS and RG ARC-D** (Rockchip RK3566), from one card image, and adds Saturn there, with Yabanjin. See [Anbernic RG353VS and RG ARC-D](#anbernic-rg353vs-and-rg-arc-d). The rest of this page is TortOS's own, written for the Brick and the Pixel 2.
+## Anbernic RG353VS and RG ARC-D
+
+Write `TortikOS-v<version>-rk3566.img.xz` to a card with any program that writes disk images, such as Rufus or balenaEtcher. It erases the whole card. The first start makes a partition called `TORTOS` over the rest of it, where the games go.
+
+TortikOS has its own versions, which don't follow TortOS's: what a new TortOS brings is taken over only where it suits a games console. Up to 2.3.1 the port was called TortOS too, and the card's `TORTOS` partition and `TortOS` folder still are.
+
+- **RG ARC-D:** the card goes in TF1, and the power button starts it. Android stays as it is, and starts when the card is out.
+- **RG353VS:** the card goes in TF1. For Down To The Wire, the cable goes in the port marked DC.
+- **Buttons:** the function button is MENU. On the RG ARC-D, C and Z are R1 and L1.
+- **Saturn** needs a BIOS, as below. A game on several discs gets a Disc row in the in-game menu.
+- **Bluetooth** headphones and gamepads, from **MENU > Bluetooth**. A gamepad plays as player 1, beside the device's own buttons; there is no player 2 yet.
+- **Updating** over Wi-Fi, from **MENU > System Update**, or over the USB cable, from the page **Down To The Wire** opens on a computer: games, music, saves and settings stay on the card. If the power goes while it writes, turn the device on again and it carries on.
+- **Coming from 2.3.1 or before**, which has no System Update: the new version is written to the card as the first was, so copy the saves, games and BIOS files off it before.
+- **Not there yet:** HDMI and the RG ARC-D's touchscreen.
+
+The TortOS Installer doesn't know these devices. Please report problems [here](https://github.com/SergeShack/TortikOS/issues), not to TortOS.
+
+The rest of this page is TortOS's own, written for the TrimUI Brick, Brick Hammer and GKD Pixel 2. Most of it holds here too; installing doesn't.
 
 ## Why TortOS
 
@@ -91,24 +108,7 @@ https://github.com/user-attachments/assets/09b52bf2-bdb6-4a93-8613-27059d825ebf
 
 **BIOS files** go loose in `Bios/`. TurboGrafx-CD games need `syscard3.pce`, and Saturn games any one of `mpr-17933.bin`, `sega_101.bin` and `saturn_bios.bin`. Game Boy Advance runs without its BIOS; add `gba_bios.bin` if you want the original boot animation.
 
-## Anbernic RG353VS and RG ARC-D
-
-Write `TortOS-v<version>-rk3566.img.xz` to a card with any program that writes disk images, such as Rufus or balenaEtcher. It erases the whole card. The first start makes a partition called `TORTOS` over the rest of it, where the games go.
-
-The versions of these images are the port's own and don't follow TortOS's: the same number doesn't mean the same features, and what a new TortOS brings is taken over only where it suits a games console.
-
-- **RG ARC-D:** the card goes in TF1, and the power button starts it. Android stays as it is, and starts when the card is out.
-- **RG353VS:** the card goes in TF1. For Down To The Wire, the cable goes in the port marked DC.
-- **Buttons:** the function button is MENU. On the RG ARC-D, C and Z are R1 and L1.
-- **Saturn** needs a BIOS, as above. A game on several discs gets a Disc row in the in-game menu.
-- **Bluetooth** headphones and gamepads, from **MENU > Bluetooth**. A gamepad plays as player 1, beside the device's own buttons; there is no player 2 yet.
-- **Updating** over Wi-Fi, from **MENU > System Update**, or over the USB cable, from the page **Down To The Wire** opens on a computer: games, music, saves and settings stay on the card. If the power goes while it writes, turn the device on again and it carries on.
-- **Coming from 2.3.1 or before**, which has no System Update: the new version is written to the card as the first was, so copy the saves, games and BIOS files off it before.
-- **Not there yet:** HDMI and the RG ARC-D's touchscreen.
-
-The TortOS Installer doesn't know these devices.
-
-## Install
+## Installing TortOS on its own devices
 
 You need a TrimUI Brick, Brick Hammer or GKD Pixel 2, a microSD card and, just this once, a computer.
 
@@ -281,5 +281,5 @@ TortOS is C and SDL2. Games run in [diatom](https://github.com/ericreinsmidt/dia
 TortOS is free software under the GNU General Public License, version 3 or any later version ([LICENSE](LICENSE)): anyone may change it, share it and sell it, and whoever gets it, changed or not, gets its source and the same rights. Releases up to v1.6.0 were MIT, and stay so. Diatom, the emulator it runs games in, is under the Mozilla Public License 2.0. The cores keep their own licenses, two of them non-commercial. Full notices are in [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
 
 <p align="center">
-  <a href="https://github.com/ericreinsmidt/TortOS/releases"><img src="https://img.shields.io/github/downloads/ericreinsmidt/TortOS/total?color=80B076" alt="Downloads"></a>
+  <a href="https://github.com/SergeShack/TortikOS/releases"><img src="https://img.shields.io/github/downloads/SergeShack/TortikOS/total?color=80B076" alt="Downloads"></a>
 </p>

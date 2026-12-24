@@ -6,13 +6,15 @@
 #include <stddef.h>
 #include <time.h>
 
+#include "name.h"
+
 /* TortOS's half of updating itself over Wi-Fi (#69): is there a newer
  * release, and exactly which file is it. The updater that writes it onto the
  * card is tools/tortos-update; between the two goes .update/request.
  *
  * The answer comes from GitHub's API for the latest release, which names
  * every file with its size and SHA-256. This device's image is
- * TortOS-v<version>-<device>.img.xz, as the release build names it and the
+ * TortOS-v<version>-<device>.img.xz, with name.h's name in front, as the release build names it and the
  * updater insists on. The release's tag is v<version>, or v<version>-<device>
  * where a device's releases are its own. SHA256SUMS is taken too, so the download can be checked
  * against two sources.
@@ -28,11 +30,7 @@
 #ifdef UPDATE_FEED
 #define UPDATE_FEED_IS_DEV 1
 #else
-/* The repository whose releases carry this device's image: a device whose
- * releases come from elsewhere names it at build time (mk/cross.mk). */
-#ifndef UPDATE_REPO
-#define UPDATE_REPO "ericreinsmidt/TortOS"
-#endif
+/* The repository whose releases carry this device's image is name.h's */
 #define UPDATE_FEED "https://api.github.com/repos/" UPDATE_REPO "/releases/latest"
 #define UPDATE_FEED_IS_DEV 0
 #endif

@@ -63,6 +63,7 @@
 #include "screen.h"
 #include "sha256.h"
 #include "write.h"
+#include "../../src/name.h"
 
 #define SELF "/usr/sbin/tortos-update"
 #define TMPFS_SELF "/tmp/tortos-update"
@@ -393,7 +394,7 @@ static bool request_fits(const request *r, char *why, size_t whyn)
 		snprintf(why, whyn, "the request is for a %s, this is a %s", r->device, DEVICE);
 		return false;
 	}
-	snprintf(want, sizeof want, "TortOS-v%s-%s.img.xz", r->version, DEVICE);
+	snprintf(want, sizeof want, OS_NAME "-v%s-%s.img.xz", r->version, DEVICE);
 	if (strcmp(r->file, want) != 0 || strchr(r->version, '/')) {
 		snprintf(why, whyn, "the request names %s, not %s", r->file, want);
 		return false;
@@ -483,7 +484,7 @@ static void update(const char *from)
 
 	if (!read_request(&r, why, sizeof why) || !request_fits(&r, why, sizeof why))
 		goto untouched;
-	note("request: TortOS %s for the %s, %s", r.version, r.device, r.file);
+	note("request: " OS_NAME " %s for the %s, %s", r.version, r.device, r.file);
 	snprintf(writing_version, sizeof writing_version, "%s", r.version);
 	/* On screen from here: Writing at 0% covers the image's check and the
 	 * plan, a few seconds, so the screen never sits on whatever TortOS left */
@@ -576,7 +577,7 @@ static void update(const char *from)
 	}
 	unlink(path);
 	unlink(REQUEST);
-	snprintf(result, sizeof result, "updated to TortOS %s", r.version);
+	snprintf(result, sizeof result, "updated to " OS_NAME " %s", r.version);
 	finish(result, RB_AUTOBOOT);
 
 untouched:

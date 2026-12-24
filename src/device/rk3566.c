@@ -18,6 +18,7 @@
 #include "audioout.h"
 #include "db.h"
 #include "device.h"
+#include "name.h"
 #include "platform.h"
 
 #include <SDL_syswm.h>
@@ -185,7 +186,7 @@ bool plat_video_init(void)
 	}
 	panel_w = mode.w;
 	panel_h = mode.h;
-	win = SDL_CreateWindow("TortOS", 0, 0, panel_w, panel_h,
+	win = SDL_CreateWindow(OS_NAME, 0, 0, panel_w, panel_h,
 	                       SDL_WINDOW_OPENGL | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_SHOWN);
 	if (!win) {
 		fprintf(stderr, "window: %s\n", SDL_GetError());

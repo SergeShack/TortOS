@@ -158,7 +158,7 @@ bool update_parse(const char *json, size_t len, const char *device,
 		return false;
 	}
 	snprintf(r.version, sizeof r.version, "%s", tag + 1);
-	snprintf(want, sizeof want, "TortOS-v%s-%s.img.xz", r.version, device);
+	snprintf(want, sizeof want, OS_NAME "-v%s-%s.img.xz", r.version, device);
 	if (!js_member(root, "assets", &assets)) {
 		say(why, whyn, "the release lists no files");
 		return false;
@@ -271,7 +271,7 @@ static bool cache_read(const char *path, bool aged, time_t now, const char *inst
 	if (strcmp(st, "waiting") || !update_is_newer(c.version, installed)) return false;
 	/* Kept by this file, but on a card anyone can write: held to the same
 	 * rules as a fresh reply before it can name a download. */
-	snprintf(want, sizeof want, "TortOS-v%s-", c.version);
+	snprintf(want, sizeof want, OS_NAME "-v%s-", c.version);
 	if (strncmp(c.file, want, strlen(want)) || strstr(c.file, "/") ||
 	    strlen(c.file) < 8 || strcmp(c.file + strlen(c.file) - 7, ".img.xz") ||
 	    !url_ok(c.url) || !url_ok(c.sums_url) || c.size <= 0 || c.size > IMAGE_MAX ||
@@ -368,7 +368,7 @@ bool update_request_write(const char *path, const char *device, const update_rel
 update_result update_result_parse(const char *line, char *detail, size_t n)
 {
 	static const struct { const char *start; update_result result; } said[] = {
-		{ "updated to TortOS ", UPDATE_RESULT_DONE },
+		{ "updated to " OS_NAME " ", UPDATE_RESULT_DONE },
 		{ "not updated, nothing written: ", UPDATE_RESULT_UNTOUCHED },
 		{ "FAILED after writing: ", UPDATE_RESULT_FAILED },
 	};
@@ -429,7 +429,7 @@ bool update_offer(const char *file, const char *version, const char *size,
 		say(why, whyn, "not newer than this device's");
 		return false;
 	}
-	snprintf(want, sizeof want, "TortOS-v%s-%s.img.xz", version, device);
+	snprintf(want, sizeof want, OS_NAME "-v%s-%s.img.xz", version, device);
 	if (!file || strcmp(file, want)) {
 		say(why, whyn, "not this device's image");
 		return false;

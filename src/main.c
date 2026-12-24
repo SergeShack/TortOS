@@ -5853,7 +5853,7 @@ static bool pack_logs(char *path, size_t pn, char *name, size_t nn)
 		int k_ = snprintf(about + at, sizeof about - at, __VA_ARGS__); \
 		if (k_ > 0 && (size_t)k_ < sizeof about - at) at += (size_t)k_; \
 	} while (0)
-	ABOUT("TortOS %s\n", TORTOS_VERSION);
+	ABOUT(OS_NAME " %s\n", TORTOS_VERSION);
 	ABOUT("Packed %s, up %.0f minutes\n", stamp, up / 60);
 	if (statvfs(P_CARD, &vf) == 0)
 		ABOUT("Card: %.1f GB free of %.1f GB\n",
@@ -6469,7 +6469,7 @@ static void welcome_draw(app *a)
 	int      kind[12];
 	int      n = welcome_rows(rows, kind);
 
-	menu_draw(a, "Welcome to TortOS", rows, n, welcome_cursor(rows, n),
+	menu_draw(a, "Welcome to " OS_NAME, rows, n, welcome_cursor(rows, n),
 	          menu_std_width(a), MENU_ACCENT);
 }
 
@@ -7568,7 +7568,7 @@ static void upbg_toast(app *a)
 
 	g_upbg_toasted = 1;
 	if ((f = fopen(UPBG_TOAST_MARK, "w"))) fclose(f);
-	snprintf(body, sizeof body, "TortOS %s", g_up_rel.version);
+	snprintf(body, sizeof body, OS_NAME " %s", g_up_rel.version);
 	if (!(px = notice_pixels("Update available", body, &w, &h))) return;
 	toast_end();
 	g_toast = SDL_CreateTexture(a->r, SDL_PIXELFORMAT_ARGB8888,
@@ -8041,7 +8041,7 @@ static void update_after_start(app *a)
 
 		if (res == UPDATE_RESULT_DONE) {
 			heading = "Updated";
-			snprintf(now, sizeof now, "TortOS is now %s", detail);
+			snprintf(now, sizeof now, OS_NAME " is now %s", detail);
 			rows[n++] = MENU_NOTE(now);
 		} else if (res == UPDATE_RESULT_UNTOUCHED) {
 			rows[n++] = MENU_NOTE("Nothing was changed.");
@@ -8123,7 +8123,7 @@ static void about_screen(app *a)
 		SDL_SetRenderDrawBlendMode(a->r, SDL_BLENDMODE_BLEND);
 		SDL_SetRenderDrawColor(a->r, 0, 0, 0, 120);
 		SDL_RenderFillRect(a->r, NULL);
-		menu_draw(a, "About TortOS", rows, 4, -1, menu_std_width(a), MENU_ACCENT);
+		menu_draw(a, "About " OS_NAME, rows, 4, -1, menu_std_width(a), MENU_ACCENT);
 		plat_draw_osd(a->r);
 		plat_present();
 		SDL_Delay(8);

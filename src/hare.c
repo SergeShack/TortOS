@@ -452,6 +452,8 @@ static bool update_busy(void)
 static void update_have(char *out, size_t n)
 {
 	char tail[48];
+	static const char head[] = OS_NAME "-v";
+	const size_t hl = sizeof head - 1;
 	struct dirent *e;
 	DIR *d;
 
@@ -461,10 +463,10 @@ static void update_have(char *out, size_t n)
 	while ((e = readdir(d))) {
 		size_t len = strlen(e->d_name), tl = strlen(tail);
 
-		if (len > 8 + tl && !strncmp(e->d_name, "TortOS-v", 8) &&
-		    !strcmp(e->d_name + len - tl, tail) && len - 8 - tl < n) {
-			memcpy(out, e->d_name + 8, len - 8 - tl);
-			out[len - 8 - tl] = '\0';
+		if (len > hl + tl && !strncmp(e->d_name, head, hl) &&
+		    !strcmp(e->d_name + len - tl, tail) && len - hl - tl < n) {
+			memcpy(out, e->d_name + hl, len - hl - tl);
+			out[len - hl - tl] = '\0';
 			break;
 		}
 	}
@@ -555,7 +557,7 @@ static void route_update(httpd_req *r, bool done)
 		/* feed and files: where the page asks about a release and downloads
 		 * it, so a development build points both elsewhere (update.h). */
 		snprintf(json, sizeof json,
-		         "{\"version\":\"%s\",\"device\":\"%s\",\"state\":\"%s\","
+		         "{\"name\":\"" OS_NAME "\",\"version\":\"%s\",\"device\":\"%s\",\"state\":\"%s\","
 		         "\"why\":\"%s\",\"have\":\"%s\",\"feed\":\"%s\",\"files\":\"%s\","
 		         "\"room\":%lld}",
 		         g_up_version, g_up_device, g_up_state, g_up_why, have,
@@ -586,7 +588,7 @@ static void route_update(httpd_req *r, bool done)
 			return;
 		}
 		hare_update_state("checking", NULL);
-		note("checking TortOS %s", offer.version);
+		note("checking " OS_NAME " %s", offer.version);
 		if (g_up_received) g_up_received(&offer);
 		httpd_reply(r, 200, "text/plain", "ok", 2, NULL);
 		return;
@@ -616,7 +618,7 @@ static void route_update(httpd_req *r, bool done)
 		httpd_want_body(r, HTTPD_BODY_FILE, part);
 		httpd_set_tag(r, TAG_UPDATE);
 		hare_update_state("receiving", NULL);
-		note("receiving TortOS %s", offer.version);
+		note("receiving " OS_NAME " %s", offer.version);
 		return;
 	}
 
@@ -633,7 +635,7 @@ static void route_update(httpd_req *r, bool done)
 		return;
 	}
 	hare_update_state("checking", NULL);
-	note("checking TortOS %s", offer.version);
+	note("checking " OS_NAME " %s", offer.version);
 	if (g_up_received) g_up_received(&offer);
 	httpd_reply(r, 200, "text/plain", "ok", 2, NULL);
 }

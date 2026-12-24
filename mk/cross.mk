@@ -15,16 +15,17 @@ CPU := $(if $(filter rk3566,$(DEVICE)),cortex-a55,cortex-a53)
 VERSION ?= 0.0
 CFLAGS := -DTORTOS_VERSION='"$(VERSION)"' -O2 -mcpu=$(CPU) -Wall -Wextra -Wno-unused-parameter -std=gnu11 \
           -I$(SYSROOT)/usr/include/SDL2 -D_GNU_SOURCE
-# No undefined symbols allowed, in this code or in the libraries it links:
-# SYSROOT has SDL and everything SDL needs, so the link checks that TortOS uses
-# no function the system's libraries lack, and that those libraries resolve.
-# The RG353VS's and RG ARC-D's releases are the port's own (src/update.h)
-CFLAGS += $(if $(filter rk3566,$(DEVICE)),-DUPDATE_REPO='"SergeShack/TortOS"')
+# The RG353VS and RG ARC-D have the port's own name and releases (src/name.h)
+OS := $(if $(filter rk3566,$(DEVICE)),-DOS_NAME='"TortikOS"' -DUPDATE_REPO='"SergeShack/TortikOS"')
+CFLAGS += $(OS)
 # A development build's own release feed, to try an update from a computer. The
 # files Down To The Wire's page downloads are beside it
 CFLAGS += $(if $(UPDATE_FEED),-DUPDATE_FEED='"$(UPDATE_FEED)"')
-UPDATE_FILES := $(if $(UPDATE_FEED),$(dir $(UPDATE_FEED)),$(if $(filter rk3566,$(DEVICE)),https://sergeshack.github.io/TortOS/))
+UPDATE_FILES := $(if $(UPDATE_FEED),$(dir $(UPDATE_FEED)),$(if $(filter rk3566,$(DEVICE)),https://sergeshack.github.io/TortikOS/))
 CFLAGS += $(if $(UPDATE_FILES),-DUPDATE_FILES='"$(UPDATE_FILES)"')
+# No undefined symbols allowed, in this code or in the libraries it links:
+# SYSROOT has SDL and everything SDL needs, so the link checks that TortOS uses
+# no function the system's libraries lack, and that those libraries resolve.
 LDFLAGS := -L$(SYSROOT)/usr/lib -Wl,-rpath-link,$(SYSROOT)/usr/lib
 LDLIBS := -lSDL2 -lSDL2_image -lSDL2_ttf -lsqlite3 -lz -lasound -lm
 
@@ -96,7 +97,7 @@ UPDATE_DEVICE := $(if $(filter brick,$(DEVICE)),UPDATE_BRICK,$(if $(filter rk356
 $(BUILD)/tortos-update: $(UPDATE_SRC) $(wildcard tools/tortos-update/*.h) $(XZ_SRC)
 	mkdir -p $(BUILD)
 	$(CC) -O2 -mcpu=$(CPU) -Wall -Wextra -std=gnu11 -D_GNU_SOURCE -static \
-	      -D$(UPDATE_DEVICE) -DXZ_USE_CRC64 -I$(XZ_DIR) -o $@ $(UPDATE_SRC) $(XZ_SRC)
+	      -D$(UPDATE_DEVICE) $(OS) -DXZ_USE_CRC64 -I$(XZ_DIR) -o $@ $(UPDATE_SRC) $(XZ_SRC)
 
 # Registers a do-nothing media player with BlueZ so a headset's absolute
 # volume is not dropped, and hands a headset's keys to Muse; see the file.

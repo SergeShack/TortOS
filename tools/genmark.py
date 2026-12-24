@@ -10,7 +10,7 @@ identically on a machine with no Josefin installed, and the paths can be pulled
 straight into a design app.
 
 The capital T is drawn from its own outline points rather than set as text,
-because it is positioned independently of "ort" to close the gap between them.
+because it is positioned independently of "ortik" to close the gap between them.
 """
 import math
 import os
@@ -36,7 +36,7 @@ BASELINE = 248.0
 T_TOP = BASELINE - TCAP
 T_PTS = [(109, 728), (596, 728), (581, 614), (396, 614),
          (320, 0), (200, 0), (276, 614), (95, 614)]
-T_ADV, INK_R, CANVAS_W = 583.0, 477.0, 1200.0
+T_ADV, INK_R, CANVAS_W = 583.0, 594.6, 1200.0
 RAW = [(T_TOP + TH / 2, 400, 600, DKGREEN),
        (T_TOP + TH / 2 + PITCH, 250, 622, CYAN),
        (T_TOP + TH / 2 + PITCH * 2, 355, 600, MIDGRN)]
@@ -100,7 +100,7 @@ def lockup_svg():
     f = [poly(barpts(a, b, y), hexf(c)) for (y, a, b, c) in BARS]
     f.append(poly([(WORD_X + px * K, BASELINE - py * K) for px, py in T_PTS], hexf(LTGRN)))
     scale, penx = FSIZE / _upm, WORD_X + T_ADV * K + TUCK
-    for text, col in (("ort", hexf(LTGRN)), ("OS", hexf(CYAN))):
+    for text, col in (("ortik", hexf(LTGRN)), ("OS", hexf(CYAN))):
         for ch in text:
             d, adv = glyph(ch)
             if d:
@@ -131,8 +131,8 @@ def png(kind, scale, dark):
                   fill=LTGRN + (255,))
         fo = ImageFont.truetype(FONT, int(FSIZE * k))
         bx, by = T(WORD_X + T_ADV * K + TUCK, BASELINE)
-        d.text((bx, by), "ort", font=fo, fill=LTGRN + (255,), anchor="ls")
-        d.text((bx + d.textlength("ort", font=fo), by), "OS", font=fo,
+        d.text((bx, by), "ortik", font=fo, fill=LTGRN + (255,), anchor="ls")
+        d.text((bx + d.textlength("ortik", font=fo), by), "OS", font=fo,
                fill=CYAN + (255,), anchor="ls")
     else:
         for (x, y, c) in MARK_CELLS:

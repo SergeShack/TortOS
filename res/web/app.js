@@ -1035,6 +1035,9 @@ let updBusy = false;       /* downloading, sending, or following the device */
 let updState = '';         /* what the panel shows */
 let updCancel = null;      /* stops the download or the send */
 
+/* What the system calls itself, in words and in its files' names (src/name.h) */
+function updName() { return (updDev && updDev.name) || 'TortOS'; }
+
 /* The device's rule (update.c): one to four numbers of up to five digits. */
 function verParts(v) {
 	return /^\d{1,5}(\.\d{1,5}){0,3}$/.test(v || '') ? v.split('.').map(Number) : null;
@@ -1058,7 +1061,7 @@ function readRelease(j, device) {
 	const own = '-' + device;
 	const version = (j.tag_name.endsWith(own) ? j.tag_name.slice(0, -own.length) : j.tag_name).slice(1);
 	if (!verParts(version)) return null;
-	const file = 'TortOS-v' + version + '-' + device + '.img.xz';
+	const file = updName() + '-v' + version + '-' + device + '.img.xz';
 	const a = (j.assets || []).find((x) => x && x.name === file);
 	if (!a || !(a.size > 0) || !/^sha256:[0-9a-f]{64}$/.test(a.digest || '')) return null;
 	return { version, file, size: a.size, sha256: a.digest.slice(7),
@@ -1086,26 +1089,26 @@ function updShow(state, a, b) {
 			return;
 		}
 	}
-	const v = updRel ? esc(updRel.version) : '';
+	const v = updRel ? esc(updRel.version) : '', os = esc(updName());
 	const notes = updRel && updRel.notes
 		? '<a class="ghost" href="' + esc(updRel.notes) + '" target="_blank" rel="noopener">What\'s new</a>' : '';
 	const progress = (what, have, total) =>
-		'<h2>Updating to TortOS ' + v + '</h2><div class="line"><span>' + what + '</span><span>' +
+		'<h2>Updating to ' + os + ' ' + v + '</h2><div class="line"><span>' + what + '</span><span>' +
 		(total ? mb(have) + ' of ' + mb(total) + ' MB' : '') + '</span></div><div class="bar"><span style="width:' +
 		(total ? Math.round(have / total * 100) : 100) + '%"></span></div>';
 	const html = {
-		available: '<h2>TortOS ' + v + ' is available</h2><p>This device has ' + esc(updDev.version) +
+		available: '<h2>' + os + ' ' + v + ' is available</h2><p>This device has ' + esc(updDev.version) +
 			'. Your games, saves and settings stay as they are.</p><div class="acts">' + notes +
 			'<button class="go" data-act="go">Update</button></div>',
 		downloading: progress('Downloading', a, b) + '<div class="acts"><button data-act="cancel">Cancel</button></div>',
 		sending: progress('Sending to the device', a, b) + '<div class="acts"><button data-act="cancel">Cancel</button></div>',
 		checking: progress('The device is checking it', 0, 0),
 		asking: '<h2>Confirm on the device</h2><p>The device is asking: Update to ' + v + '?</p>',
-		updating: '<h2>Updating</h2><p>The device is writing TortOS ' + v +
+		updating: '<h2>Updating</h2><p>The device is writing ' + os + ' ' + v +
 			' and restarts when it\'s done, in about half a minute. Don\'t turn it off.</p>',
-		notnow: '<h2>TortOS ' + v + ' is available</h2><p>Not now was chosen on the device. The update stays on it for next time.</p><div class="acts">' +
+		notnow: '<h2>' + os + ' ' + v + ' is available</h2><p>Not now was chosen on the device. The update stays on it for next time.</p><div class="acts">' +
 			notes + '<button class="go" data-act="go">Update</button></div>',
-		nodownload: '<h2>Couldn\'t download TortOS ' + v + '</h2><p>Download it from GitHub, then drop the file here or choose it.</p><div class="acts">' +
+		nodownload: '<h2>Couldn\'t download ' + os + ' ' + v + '</h2><p>Download it from GitHub, then drop the file here or choose it.</p><div class="acts">' +
 			(updRel && updRel.direct ? '<a class="ghost" href="' + esc(updRel.direct) + '">Download from GitHub</a>' : '') +
 			'<button data-act="pick">Choose file</button></div>',
 		refused: '<h2>The device didn\'t take the update</h2><p>' +
@@ -1161,7 +1164,7 @@ async function drawUpdate() {
 		return;
 	}
 	$('upd').hidden = true;
-	$('verline').textContent = updRel ? 'TortOS ' + updDev.version + ', up to date' : '';
+	$('verline').textContent = updRel ? updName() + ' ' + updDev.version + ', up to date' : '';
 	$('verline').hidden = !updRel;
 }
 

@@ -58,7 +58,7 @@ T_TOP  = BASELINE - TCAP
 T_PTS  = [(109, 728), (596, 728), (581, 614), (396, 614),
           (320, 0), (200, 0), (276, 614), (95, 614)]
 T_ADV  = 583.0
-INK_R  = 477.0                     # measured ink right edge, with TUCK applied
+INK_R  = 594.6                     # measured ink right edge, with TUCK applied
 DESIGN_W = 1200.0
 
 BARS_RAW = [(T_TOP + TH / 2,             400, 600, DKGREEN),
@@ -115,7 +115,7 @@ F_FLY = (0, 22)          # head in at the left edge -> gone off the right
 FLY_FRAMES = 36          # his bars are gone by then; the rest hold the wordmark
 FLY_BAR_LEN = 1.7        # his speed bars, this many times the lockup's lengths
 FLY_GAP = 40.0           # design units between his back and his bars' heads
-FLY_WORD_SCALE = 1.8     # the wordmark, this much larger than in the lockup
+FLY_WORD_SCALE = 1.65    # the wordmark, this much larger than in the lockup
 FLY_WORD_CY = 0.66       # the middle of its cap height, down the screen
 FLY_ABOVE = 90.0         # px between his shell and the top of the wordmark
 
@@ -142,8 +142,8 @@ def fly_word(font_big):
     ld.polygon([(wx(px_ * K), wy(BASELINE - py_ * K)) for px_, py_ in T_PTS],
                fill=LTGRN + (255,))
     ox = T_ADV * K + TUCK
-    ld.text((wx(ox), wy(BASELINE)), "ort", font=font_big, fill=LTGRN + (255,), anchor="ls")
-    tw = ld.textlength("ort", font=font_big)
+    ld.text((wx(ox), wy(BASELINE)), "ortik", font=font_big, fill=LTGRN + (255,), anchor="ls")
+    tw = ld.textlength("ortik", font=font_big)
     ld.text((wx(ox) + tw, wy(BASELINE)), "OS", font=font_big, fill=CYAN + (255,), anchor="ls")
     return L
 
