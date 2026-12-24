@@ -20,8 +20,11 @@ CFLAGS := -DTORTOS_VERSION='"$(VERSION)"' -O2 -mcpu=$(CPU) -Wall -Wextra -Wno-un
 # no function the system's libraries lack, and that those libraries resolve.
 # The RG353VS's and RG ARC-D's releases are the port's own (src/update.h)
 CFLAGS += $(if $(filter rk3566,$(DEVICE)),-DUPDATE_REPO='"SergeShack/TortOS"')
-# A development build's own release feed, to try an update from a computer
+# A development build's own release feed, to try an update from a computer. The
+# files Down To The Wire's page downloads are beside it
 CFLAGS += $(if $(UPDATE_FEED),-DUPDATE_FEED='"$(UPDATE_FEED)"')
+UPDATE_FILES := $(if $(UPDATE_FEED),$(dir $(UPDATE_FEED)),$(if $(filter rk3566,$(DEVICE)),https://sergeshack.github.io/TortOS/))
+CFLAGS += $(if $(UPDATE_FILES),-DUPDATE_FILES='"$(UPDATE_FILES)"')
 LDFLAGS := -L$(SYSROOT)/usr/lib -Wl,-rpath-link,$(SYSROOT)/usr/lib
 LDLIBS := -lSDL2 -lSDL2_image -lSDL2_ttf -lsqlite3 -lz -lasound -lm
 

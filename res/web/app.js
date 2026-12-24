@@ -1054,7 +1054,9 @@ function verNewer(a, b) {
 function readRelease(j, device) {
 	if (!j || j.draft || j.prerelease || typeof j.tag_name !== 'string' || j.tag_name[0] !== 'v')
 		return null;
-	const version = j.tag_name.slice(1);
+	/* v2.3.1, or v2.3.1-rk3566: this device's name and no other */
+	const own = '-' + device;
+	const version = (j.tag_name.endsWith(own) ? j.tag_name.slice(0, -own.length) : j.tag_name).slice(1);
 	if (!verParts(version)) return null;
 	const file = 'TortOS-v' + version + '-' + device + '.img.xz';
 	const a = (j.assets || []).find((x) => x && x.name === file);
