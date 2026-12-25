@@ -1030,7 +1030,7 @@ let toastTimer = 0;
  * over plain http the browser keeps that function from it. */
 let updDev = null;         /* the device's answer: version, device, state, have, feed, files */
 let updRel = null;         /* the latest release for this device, or null */
-let updRelAsked = false;   /* asked once a session: GitHub allows 60 an hour */
+let updAsk = '';           /* GitHub about it: '', 'asking', 'failed' or 'done'; once a session, as it allows 60 an hour */
 let updBusy = false;       /* downloading, sending, or following the device */
 let updState = '';         /* what the panel shows */
 let updCancel = null;      /* stops the download or the send */
@@ -1137,6 +1137,44 @@ $('updfile').addEventListener('change', () => {
 	if (f) updFile(f);
 });
 
+/* The release, asked of GitHub. It can take ten seconds to answer, or never
+ * do, and the line under the list says so: a page that said nothing looked
+ * like one with nothing to offer. */
+async function updAskGitHub() {
+	const stop = new AbortController();
+	const late = setTimeout(() => stop.abort(), 30000);
+	updAsk = 'asking';
+	updLine();
+	try {
+		const f = await fetch(updDev.feed, { headers: { Accept: 'application/vnd.github+json' }, signal: stop.signal });
+		if (!f.ok) throw new Error();
+		updRel = readRelease(await f.json(), updDev.device);
+		updAsk = 'done';
+	} catch (e) {
+		updAsk = 'failed';
+	}
+	clearTimeout(late);
+}
+
+/* The line under the list, while the panel has nothing to say. */
+function updLine() {
+	const has = esc(updName() + ' ' + updDev.version);
+	$('upd').hidden = true;
+	$('verline').innerHTML = {
+		asking: has + ', checking for updates\u2026',
+		failed: has + '. Couldn\'t check for updates: GitHub didn\'t answer. ' +
+			'<button type="button" data-act="ask">Try again</button>',
+		done: updRel ? has + ', up to date' : '',
+	}[updAsk] || '';
+	$('verline').hidden = cwd !== '' || !$('verline').innerHTML;
+}
+
+$('verline').addEventListener('click', (e) => {
+	if (!e.target.dataset || e.target.dataset.act !== 'ask' || updAsk !== 'failed') return;
+	updAsk = '';
+	drawUpdate();
+});
+
 /* What to show at the roots: asked of the device each time, of GitHub once. */
 async function drawUpdate() {
 	if (cwd !== '') { $('upd').hidden = true; $('verline').hidden = true; return; }
@@ -1146,13 +1184,9 @@ async function drawUpdate() {
 		if (!r.ok) { $('upd').hidden = true; $('verline').hidden = true; return; }
 		updDev = await r.json();
 	} catch (e) { return; }
-	if (!updRelAsked) {
-		updRelAsked = true;
-		try {
-			const f = await fetch(updDev.feed, { headers: { Accept: 'application/vnd.github+json' } });
-			if (f.ok) updRel = readRelease(await f.json(), updDev.device);
-		} catch (e) { /* offline: nothing to offer */ }
-	}
+	/* Drawn again while GitHub is being asked: the first one shows the answer */
+	if (updAsk === 'asking') { updLine(); return; }
+	if (updAsk === '') await updAskGitHub();
 	if (cwd !== '' || updBusy) return;
 	/* Opened again while the device is busy with one: follow it. */
 	if (updRel && ['receiving', 'checking', 'asking', 'updating'].includes(updDev.state)) {
@@ -1163,9 +1197,7 @@ async function drawUpdate() {
 		updShow(updDev.state === 'notnow' ? 'notnow' : 'available');
 		return;
 	}
-	$('upd').hidden = true;
-	$('verline').textContent = updRel ? updName() + ' ' + updDev.version + ', up to date' : '';
-	$('verline').hidden = !updRel;
+	updLine();
 }
 
 /* Whether the device has room for the image, asked now, since Try again comes
