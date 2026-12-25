@@ -49,7 +49,7 @@ Write `TortikOS-v<version>-rk3566.img.xz` to a card with any program that writes
 
 TortikOS has its own versions, which don't follow TortOS's: what a new TortOS brings is taken over only where it suits a games console. Up to 2.3.1 the port was called TortOS too, and the card's `TORTOS` partition and `TortOS` folder still are.
 
-- **RG ARC-D:** the card goes in TF1, and the power button starts it. Android stays as it is, and starts when the card is out.
+- **RG ARC-D:** the card goes in TF1, and the power button starts it. Android stays as it is: hold the function button while you turn the device on, until it buzzes, and Android starts with the card in.
 - **RG353VS:** the card goes in TF1. For Down To The Wire, the cable goes in the port marked DC.
 - **Buttons:** the function button is MENU. On the RG ARC-D, C and Z are R1 and L1.
 - **Saturn** needs a BIOS, as below. A game on several discs gets a Disc row in the in-game menu.
