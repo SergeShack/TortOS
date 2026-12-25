@@ -10,6 +10,9 @@
 #   gh api -X POST repos/SergeShack/TortikOS/pages -f build_type=workflow
 #   gh api -X POST repos/SergeShack/TortikOS/environments/github-pages/deployment-branch-policies -f name='v*' -f type=tag
 # The second lets a release's tag deploy: by default only the main branch may.
+#
+# It didn't start by itself when 3.0.0 was published, so tools/pages.sh runs it
+# after a release and checks the image is there.
 name: Release files to Pages
 
 on:
